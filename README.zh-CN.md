@@ -12,6 +12,10 @@
 
 *基于 Three.js 打造的高精度 3D 黑胶唱片架与多平台音乐播放器 — 同时提供 **GitHub Pages 网页展示版** 与 **Windows 独立桌面客户端**，桌面端内置服务支持直接扫码登录，零 API 配置。*
 
+### 快速访问
+- **在线网页版地址（GitHub Pages）**：https://yuanyinglong-91.github.io/3d-record-player/
+- **Windows 桌面客户端下载（`.exe`）**：https://github.com/YUANYINGLONG-91/3d-record-player/releases/latest
+
 </div>
 
 ---

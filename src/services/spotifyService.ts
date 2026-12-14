@@ -258,6 +258,63 @@ export async function fetchSpotifySavedAlbums(): Promise<SpotifyAlbumSummary[]> 
   }));
 }
 
+export async function fetchSpotifyLikedTracksAlbum(
+  displayName: string,
+  vinylFinish: VinylFinish = 'ruby-red'
+): Promise<AlbumRecord | null> {
+  try {
+    const res = await spotifyApi<{
+      items?: Array<{
+        track?: {
+          id: string;
+          name: string;
+          duration_ms?: number;
+          preview_url?: string | null;
+          artists?: Array<{ name: string }>;
+          album?: { name?: string; images?: Array<{ url: string }> };
+        };
+      }>;
+    }>('/me/tracks?limit=50');
+
+    const tracks: TrackItem[] = (res.items ?? [])
+      .map((item) => item.track)
+      .filter((t): t is NonNullable<typeof t> => Boolean(t?.name))
+      .map((t, idx) => ({
+        number: idx + 1,
+        title: t.name,
+        artist: (t.artists ?? []).map((a) => a.name).join(', '),
+        duration: fmtMs(t.duration_ms),
+        durationMs: t.duration_ms,
+        previewUrl: t.preview_url || undefined,
+        spotifyId: t.id,
+      }));
+
+    if (tracks.length === 0) return null;
+    const firstCover = res.items?.find((i) => i.track?.album?.images?.[0]?.url)?.track?.album?.images?.[0]?.url || '';
+    const media = await cacheSpotifyCover(firstCover);
+    return {
+      id: 'sp-liked-songs',
+      title: 'Liked Songs',
+      artist: displayName || 'Spotify Favorites',
+      year: String(new Date().getFullYear()),
+      genre: 'Spotify Liked Songs',
+      label: 'Spotify Favorites',
+      catalogNo: 'SP-LIKE',
+      coverUrl: media.coverUrl,
+      vinylFinish,
+      jacketFinish: 'semi-gloss',
+      palette: media.palette,
+      tracks,
+      source: 'spotify-playlist',
+      spotifyId: 'liked-songs',
+      notes: `Your Spotify Liked Songs (${tracks.length} tracks).`,
+      createdAt: Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchSpotifyPlaylists(): Promise<SpotifyPlaylistSummary[]> {
   const res = await spotifyApi<{
     items?: Array<{

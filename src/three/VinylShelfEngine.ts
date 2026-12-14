@@ -53,8 +53,8 @@ export class VinylShelfEngine {
 
   // Camera transition state
   private cameraAnimating = false;
-  private camTargetPos = new THREE.Vector3(0.1, 3.12, 7.15);
-  private camTargetLook = new THREE.Vector3(0, 1.88, -0.1);
+  private camTargetPos = new THREE.Vector3(0.0, 2.94, 7.82);
+  private camTargetLook = new THREE.Vector3(0, 2.08, -0.08);
 
   // Pointer & raycaster
   private raycaster = new THREE.Raycaster();
@@ -480,13 +480,13 @@ export class VinylShelfEngine {
         this.camTargetLook.set(-0.22, 2.14, 1.85);
         break;
       case 'lower-shelf':
-        this.camTargetPos.set(0.0, 1.35, 4.65);
-        this.camTargetLook.set(0, 1.2, 0);
+        this.camTargetPos.set(0.0, 1.12, 5.15);
+        this.camTargetLook.set(0, 0.88, 0.15);
         break;
       case 'overview':
       default:
-        this.camTargetPos.set(0.1, 3.12, 7.15);
-        this.camTargetLook.set(0, 1.88, -0.1);
+        this.camTargetPos.set(0.0, 2.94, 7.82);
+        this.camTargetLook.set(0, 2.08, -0.08);
         break;
     }
   }
@@ -545,12 +545,13 @@ export class VinylShelfEngine {
     // Collector Rack & Turntable Stage
     const featuredIds: string[] = [];
     const rackIds: string[] = [];
+    const heroLimit = SHELF_METRICS.displayRailSlots.length; // 3 prominent hero wall slots
 
     for (const id of this.orderedIds) {
       if (id === this.selectedId || id === this.playingId) {
         continue;
       }
-      if (featuredIds.length < 2) {
+      if (featuredIds.length < heroLimit) {
         featuredIds.push(id);
       } else {
         rackIds.push(id);
@@ -564,7 +565,7 @@ export class VinylShelfEngine {
         const isHovered = this.playingId === this.hoveredId;
         _offsetVec.set(0, 0, isHovered ? 0.09 : 0);
         playingAsm.targetPosition.copy(SHELF_METRICS.easelPos).add(_offsetVec);
-        playingAsm.targetRotation.set(-0.16, 0, 0);
+        playingAsm.targetRotation.set(-0.14, 0, 0);
         playingAsm.targetScale = 0.94;
         playingAsm.targetPullOut = 0.22;
         playingAsm.targetHover = isHovered ? 1 : 0;
@@ -573,7 +574,7 @@ export class VinylShelfEngine {
       }
     }
 
-    // 2. Place up to 2 featured albums on the top-right Display Rail
+    // 2. Place top 3 featured albums (Liked Music + Favorites) on the full-width Top Wall Gallery Ledge
     featuredIds.forEach((id, slotIdx) => {
       const asm = this.assemblies.get(id);
       if (!asm) return;
@@ -581,36 +582,44 @@ export class VinylShelfEngine {
       const isHovered = id === this.hoveredId;
       const isMatched = !this.searchMatchedIds || this.searchMatchedIds.has(id);
 
-      _offsetVec.set(0, isHovered ? 0.06 : 0, isHovered ? 0.16 : 0);
+      _offsetVec.set(0, isHovered ? 0.06 : 0, isHovered ? 0.22 : 0);
       asm.targetPosition.copy(slotPos).add(_offsetVec);
-      asm.targetRotation.set(-0.14, isHovered ? -0.1 : 0, 0);
-      asm.targetScale = isHovered ? 1.0 : 0.94;
+      asm.targetRotation.set(-0.08, isHovered ? -0.06 : 0, 0);
+      asm.targetScale = isHovered ? 1.08 : 1.02;
       asm.targetPullOut = isHovered ? 0.34 : 0;
       asm.targetHover = isHovered ? 1 : 0;
       asm.targetDim = isMatched ? 0 : 1;
       asm.targetHighlight = this.searchMatchedIds && isMatched ? 1 : 0;
     });
 
-    // 3. Distribute remaining albums across the 6 credenza cubbies (Upper: y=1.93, Lower: y=0.81)
+    // 3. Distribute remaining albums evenly across ALL 6 credenza bays in high-visibility face-forward boutique display!
     const bays = [
-      { y: 1.93, startX: -2.42, maxCount: 30 },
-      { y: 1.93, startX: -0.74, maxCount: 30 },
-      { y: 1.93, startX: 0.94, maxCount: 30 },
-      { y: 0.81, startX: -2.42, maxCount: 30 },
-      { y: 0.81, startX: -0.74, maxCount: 30 },
-      { y: 0.81, startX: 0.94, maxCount: 30 },
+      { y: 1.9, centerX: -1.84 },
+      { y: 1.9, centerX: 0.0 },
+      { y: 1.9, centerX: 1.84 },
+      { y: 0.78, centerX: -1.84 },
+      { y: 0.78, centerX: 0.0 },
+      { y: 0.78, centerX: 1.84 },
     ];
 
-    const perBayTarget = Math.max(4, Math.ceil(rackIds.length / bays.length));
     const bayStacks: string[][] = Array.from({ length: bays.length }, () => []);
-    rackIds.forEach((id, i) => {
-      const bayIdx = Math.min(bays.length - 1, Math.floor(i / perBayTarget));
-      bayStacks[bayIdx].push(id);
-    });
+    if (rackIds.length <= 12) {
+      // Round-robin fill across all 6 bays so BOTH upper & lower shelves stay balanced even with 6-12 records
+      rackIds.forEach((id, i) => {
+        const bayIdx = i % bays.length;
+        bayStacks[bayIdx].push(id);
+      });
+    } else {
+      const perBayTarget = Math.ceil(rackIds.length / bays.length);
+      rackIds.forEach((id, i) => {
+        const bayIdx = Math.min(bays.length - 1, Math.floor(i / perBayTarget));
+        bayStacks[bayIdx].push(id);
+      });
+    }
 
-    const spineStep = 0.044;
     bayStacks.forEach((stack, bayIdx) => {
       const bay = bays[bayIdx];
+      const count = stack.length;
       const hoveredIdx = this.hoveredId ? stack.indexOf(this.hoveredId) : -1;
 
       stack.forEach((id, posIdx) => {
@@ -620,34 +629,76 @@ export class VinylShelfEngine {
         const isHovered = id === this.hoveredId;
         const isMatched = !this.searchMatchedIds || this.searchMatchedIds.has(id);
 
-        // Tactile record-store neighbor parting when hovering over a stack!
-        let partX = 0;
-        if (hoveredIdx >= 0 && !isHovered) {
-          partX = posIdx < hoveredIdx ? -0.022 : 0.032;
+        let x = bay.centerX;
+        let y = bay.y;
+        let z = 0.22;
+        let rotX = -0.08;
+        let rotY = 0;
+        let scale = 0.87;
+
+        if (count === 1) {
+          // Single hero album in this bay: straight face-forward
+          x = bay.centerX;
+          z = 0.26;
+          rotY = 0;
+          scale = 0.89;
+        } else if (count === 2) {
+          // Boutique twin showcase: BOTH covers >94% unobstructed & facing straight toward the viewer!
+          const side = posIdx === 0 ? -1 : 1;
+          const hoverPush = hoveredIdx >= 0 && !isHovered ? side * 0.08 : 0;
+          x = bay.centerX + side * 0.42 + hoverPush;
+          z = posIdx === 0 ? 0.1 : 0.28;
+          rotY = posIdx === 0 ? -0.1 : 0.08;
+          scale = 0.86;
+        } else if (count <= 5) {
+          // Angled gallery fan: staggered left-to-right so a wide strip of every cover stays recognizable
+          const t = count > 1 ? posIdx / (count - 1) : 0.5;
+          let partX = 0;
+          if (hoveredIdx >= 0 && !isHovered) {
+            partX = posIdx < hoveredIdx ? -0.07 : 0.09;
+          }
+          x = bay.centerX + (t - 0.5) * 1.12 + partX;
+          z = -0.08 + t * 0.36;
+          rotY = -0.32;
+          scale = 0.85;
+        } else {
+          // High-capacity collector fan: angled clearly so artwork remains readable while fitting deep stacks
+          const t = posIdx / (count - 1);
+          let partX = 0;
+          if (hoveredIdx >= 0 && !isHovered) {
+            partX = posIdx < hoveredIdx ? -0.05 : 0.07;
+          }
+          x = bay.centerX + (t - 0.5) * 1.24 + partX;
+          z = -0.1 + t * 0.28;
+          rotY = -0.62;
+          scale = 0.85;
         }
 
-        const hash = (id.charCodeAt(0) * 17 + posIdx * 31) % 7;
-        const jitterZ = (hash - 3) * 0.006;
-
-        const x = bay.startX + posIdx * spineStep + partX;
-        const y = bay.y;
-        const z = 0.02 + jitterZ + (isHovered ? 0.38 : 0) + (this.searchMatchedIds && isMatched ? 0.14 : 0);
+        if (isHovered) {
+          z += 0.36;
+          y += 0.03;
+          rotX = -0.04;
+          rotY = 0;
+          scale = 0.92;
+        } else if (this.searchMatchedIds && isMatched) {
+          z += 0.18;
+          rotY *= 0.4;
+        }
 
         asm.targetPosition.set(x, y, z);
-        asm.targetRotation.set(0, Math.PI / 2 - (isHovered ? 0.42 : 0), 0);
-        asm.targetScale = 1.0;
-        asm.targetPullOut = isHovered ? 0.24 : 0;
+        asm.targetRotation.set(rotX, rotY, 0);
+        asm.targetScale = scale;
+        asm.targetPullOut = isHovered ? 0.26 : 0;
         asm.targetHover = isHovered ? 1 : 0;
         asm.targetDim = isMatched ? 0 : 1;
         asm.targetHighlight = this.searchMatchedIds && isMatched ? 1 : 0;
       });
 
-      // Position sliding metal bookend snugly against every occupied bay
-      if (stack.length > 0 && this.shelfBuilder.bookends[bayIdx]) {
+      // Only show sliding brass bookends when a bay switches to deep collector stack (>5 records)
+      if (count > 5 && this.shelfBuilder.bookends[bayIdx]) {
         const be = this.shelfBuilder.bookends[bayIdx];
         be.visible = true;
-        const extra = hoveredIdx >= 0 ? 0.032 : 0;
-        be.position.set(bay.startX + stack.length * spineStep + extra + 0.018, bay.y - 0.19, 0.02);
+        be.position.set(bay.centerX + 0.72, bay.y - 0.16, 0.1);
       }
     });
 

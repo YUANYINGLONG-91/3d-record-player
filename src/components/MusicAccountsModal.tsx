@@ -70,9 +70,11 @@ interface MusicAccountsModalProps {
   neteaseProfile: NeteaseUserProfile | null;
   qqProfile: QQUserProfile | null;
   spotifyProfile: SpotifyUserProfile | null;
+  syncingShelf?: boolean;
   onNeteaseProfileChange: (p: NeteaseUserProfile | null) => void;
   onQqProfileChange: (p: QQUserProfile | null) => void;
   onSpotifyProfileChange: (p: SpotifyUserProfile | null) => void;
+  onSyncPlatformShelf?: (platform: MusicPlatformId) => Promise<void>;
   onAddAlbums: (albums: AlbumRecord[], playFirst?: boolean) => void;
   onClose: () => void;
 }
@@ -86,9 +88,11 @@ export const MusicAccountsModal: React.FC<MusicAccountsModalProps> = ({
   neteaseProfile,
   qqProfile,
   spotifyProfile,
+  syncingShelf = false,
   onNeteaseProfileChange,
   onQqProfileChange,
   onSpotifyProfileChange,
+  onSyncPlatformShelf,
   onAddAlbums,
   onClose,
 }) => {
@@ -449,8 +453,12 @@ export const MusicAccountsModal: React.FC<MusicAccountsModalProps> = ({
                     <button
                       type="button"
                       className="btn-primary small"
-                      disabled={syncingBatch}
+                      disabled={syncingBatch || syncingShelf}
                       onClick={async () => {
+                        if (onSyncPlatformShelf) {
+                          await onSyncPlatformShelf('netease');
+                          return;
+                        }
                         setSyncingBatch(true);
                         try {
                           const list = ncmTab === 'discover' ? ncmDiscover : ncmPlaylists;
@@ -465,7 +473,7 @@ export const MusicAccountsModal: React.FC<MusicAccountsModalProps> = ({
                         }
                       }}
                     >
-                      {syncingBatch ? <Loader2 size={13} className="spin" /> : <Sparkles size={13} />}
+                      {syncingBatch || syncingShelf ? <Loader2 size={13} className="spin" /> : <Sparkles size={13} />}
                       {t('syncTop8')}
                     </button>
                     <button
@@ -625,8 +633,12 @@ export const MusicAccountsModal: React.FC<MusicAccountsModalProps> = ({
                     <button
                       type="button"
                       className="btn-primary small"
-                      disabled={syncingBatch || qqPlaylists.length === 0}
+                      disabled={syncingBatch || syncingShelf || qqPlaylists.length === 0}
                       onClick={async () => {
+                        if (onSyncPlatformShelf) {
+                          await onSyncPlatformShelf('qqmusic');
+                          return;
+                        }
                         setSyncingBatch(true);
                         try {
                           const built: AlbumRecord[] = [];
@@ -640,7 +652,7 @@ export const MusicAccountsModal: React.FC<MusicAccountsModalProps> = ({
                         }
                       }}
                     >
-                      {syncingBatch ? <Loader2 size={13} className="spin" /> : <Sparkles size={13} />}
+                      {syncingBatch || syncingShelf ? <Loader2 size={13} className="spin" /> : <Sparkles size={13} />}
                       {t('syncTop8')}
                     </button>
                     <button
@@ -782,6 +794,15 @@ export const MusicAccountsModal: React.FC<MusicAccountsModalProps> = ({
                     </button>
                   </div>
                   <div className="ncm-right-controls">
+                    <button
+                      type="button"
+                      className="btn-primary small"
+                      disabled={syncingShelf}
+                      onClick={() => void onSyncPlatformShelf?.('spotify')}
+                    >
+                      {syncingShelf ? <Loader2 size={13} className="spin" /> : <Sparkles size={13} />}
+                      {t('syncTop8')}
+                    </button>
                     <button
                       type="button"
                       className="btn-ghost small"

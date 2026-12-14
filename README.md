@@ -12,6 +12,10 @@
 
 *A high-precision Three.js 3D vinyl listening room and multi-platform music player — available as both an interactive **Web Showcase** and a standalone **Windows Desktop App** with direct in-app QR login (zero API setup).*
 
+### Quick Links
+- **Live Web App (GitHub Pages)**: https://yuanyinglong-91.github.io/3d-record-player/
+- **Windows Desktop App (`.exe`)**: https://github.com/YUANYINGLONG-91/3d-record-player/releases/latest
+
 </div>
 
 ---

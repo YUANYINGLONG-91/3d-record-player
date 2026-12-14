@@ -16,17 +16,18 @@ export interface ShelfLayoutMetrics {
 }
 
 export const SHELF_METRICS: ShelfLayoutMetrics = {
-  totalWidth: 5.24,
+  totalWidth: 5.68,
   credenzaTopY: 2.53,
-  turntablePos: new THREE.Vector3(-1.76, 2.53, 0.04),
-  easelPos: new THREE.Vector3(-0.42, 3.05, -0.16),
-  tierCentersY: [1.93, 0.81],
-  tierStartX: -2.42,
-  tierEndX: 2.42,
-  tierZ: 0.04,
+  turntablePos: new THREE.Vector3(-1.94, 2.53, 0.06),
+  easelPos: new THREE.Vector3(-0.6, 3.04, 0.09),
+  tierCentersY: [1.9, 0.78],
+  tierStartX: -2.62,
+  tierEndX: 2.62,
+  tierZ: 0.14,
   displayRailSlots: [
-    new THREE.Vector3(0.72, 3.64, -1.04),
-    new THREE.Vector3(1.9, 3.64, -1.04),
+    new THREE.Vector3(-1.44, 3.76, -1.0),
+    new THREE.Vector3(0.0, 3.76, -1.0),
+    new THREE.Vector3(1.44, 3.76, -1.0),
   ],
 };
 
@@ -212,10 +213,10 @@ export class ShelfEnvironmentBuilder {
     this.buildArchitectureRoom();
     this.buildRecordCredenza();
     this.buildWallGalleryLedge();
-    this.buildTubeAmplifier(0.76, SHELF_METRICS.credenzaTopY, 0.05);
-    this.buildHeadphoneStand(1.98, SHELF_METRICS.credenzaTopY, 0.06);
-    this.buildMonitorSpeaker(-3.26, -0.02, 0.19);
-    this.buildMonitorSpeaker(3.26, -0.02, -0.19);
+    this.buildTubeAmplifier(0.78, SHELF_METRICS.credenzaTopY, 0.06);
+    this.buildHeadphoneStand(2.16, SHELF_METRICS.credenzaTopY, 0.08);
+    this.buildMonitorSpeaker(-3.52, -0.02, 0.18);
+    this.buildMonitorSpeaker(3.52, -0.02, -0.18);
 
     this.root.add(this.shelfGroup);
     this.applyTheme(theme);
@@ -260,8 +261,8 @@ export class ShelfEnvironmentBuilder {
   }
 
   private buildRecordCredenza(): void {
-    const W = 5.24;
-    const D = 1.22;
+    const W = 5.68;
+    const D = 1.24;
     const boardThick = 0.068;
 
     // 3 chamfered hardwood shelf planks (base=0.275, middle=1.395, top=2.495)
@@ -274,13 +275,20 @@ export class ShelfEnvironmentBuilder {
       this.shelfGroup.add(plank);
     }
 
-    // Soft acoustic wool felt shelf pads
+    // Soft acoustic wool felt shelf pads + subtle brass display rail lips for face-forward sleeves
     const feltGeo = new THREE.BoxGeometry(W - 0.18, 0.005, D - 0.18);
+    const railLipGeo = new THREE.BoxGeometry(W - 0.24, 0.014, 0.012);
     for (const fy of [0.311, 1.431]) {
       const felt = new THREE.Mesh(feltGeo, this.feltMat);
       felt.position.set(0, fy, 0.02);
       felt.receiveShadow = true;
       this.shelfGroup.add(felt);
+
+      for (const rz of [0.34, 0.14]) {
+        const railLip = new THREE.Mesh(railLipGeo, this.metalAccentMat);
+        railLip.position.set(0, fy + 0.008, rz);
+        this.shelfGroup.add(railLip);
+      }
     }
 
     // Precision outer side cheeks (height = 2.288 centered at 1.385)
@@ -325,11 +333,11 @@ export class ShelfEnvironmentBuilder {
     backPanel.receiveShadow = true;
     this.shelfGroup.add(backPanel);
 
-    // Internal bay divider posts + brass inlays + wire flip dividers
-    const postGeo = new RoundedBoxGeometry(0.036, 1.055, 0.98, 2, 0.006);
+    // Internal bay divider posts + brass inlays (creating 3 spacious 1.81-unit bays per tier)
+    const postGeo = new RoundedBoxGeometry(0.036, 1.055, 1.0, 2, 0.006);
     const inlayGeo = new THREE.BoxGeometry(0.015, 1.045, 0.014);
     for (const ty of [0.835, 1.945]) {
-      for (const px of [-0.84, 0.84]) {
+      for (const px of [-0.92, 0.92]) {
         const post = new THREE.Mesh(postGeo, this.woodMat);
         post.position.set(px, ty, -0.05);
         post.castShadow = true;
@@ -337,20 +345,20 @@ export class ShelfEnvironmentBuilder {
         this.shelfGroup.add(post);
 
         const inlay = new THREE.Mesh(inlayGeo, this.metalAccentMat);
-        inlay.position.set(px, ty, 0.442);
+        inlay.position.set(px, ty, 0.452);
         this.shelfGroup.add(inlay);
       }
     }
 
     // Engraved brushed-brass bay index plaques mounted on shelf edges
-    const plaqueGeo = new THREE.BoxGeometry(0.32, 0.036, 0.008);
+    const plaqueGeo = new THREE.BoxGeometry(0.36, 0.038, 0.008);
     const plaques: Array<[number, number, string]> = [
-      [-1.7, 1.395, '01 · CLASSICS'],
+      [-1.84, 1.395, '01 · CLASSICS'],
       [0.0, 1.395, '02 · FEATURED'],
-      [1.7, 1.395, '03 · MODERN'],
-      [-1.7, 0.275, '04 · JAZZ / OST'],
+      [1.84, 1.395, '03 · MODERN'],
+      [-1.84, 0.275, '04 · DEEP CUTS'],
       [0.0, 0.275, '05 · ARCHIVE'],
-      [1.7, 0.275, '06 · CUSTOM'],
+      [1.84, 0.275, '06 · COLLECTION'],
     ];
     for (const [px, py, label] of plaques) {
       const mat = new THREE.MeshStandardMaterial({
@@ -367,10 +375,10 @@ export class ShelfEnvironmentBuilder {
     const legUpperGeo = new THREE.CylinderGeometry(0.038, 0.026, 0.2, 24);
     const ferruleGeo = new THREE.CylinderGeometry(0.026, 0.02, 0.065, 24);
     const legSpecs: Array<[number, number, number, number]> = [
-      [-2.38, -0.46, 0.14, 0.1],
-      [2.38, -0.46, -0.14, 0.1],
-      [-2.38, 0.46, 0.14, -0.1],
-      [2.38, 0.46, -0.14, -0.1],
+      [-2.58, -0.46, 0.14, 0.1],
+      [2.58, -0.46, -0.14, 0.1],
+      [-2.58, 0.46, 0.14, -0.1],
+      [2.58, 0.46, -0.14, -0.1],
     ];
     for (const [lx, lz, rz, rx] of legSpecs) {
       const legGroup = new THREE.Group();
@@ -394,34 +402,37 @@ export class ShelfEnvironmentBuilder {
       centerLeg.castShadow = true;
       this.shelfGroup.add(centerLeg);
 
-      const stretcher = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 4.72, 12), this.metalAccentMat);
+      const stretcher = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 5.12, 12), this.metalAccentMat);
       stretcher.rotation.z = Math.PI / 2;
       stretcher.position.set(0, 0.14, lz);
       this.shelfGroup.add(stretcher);
     }
 
-    // Recessed aluminum LED diffuser channels + audio-reactive cabinet lights
+    // Recessed aluminum LED diffuser channels + twin wide-throw gallery lights per tier (bright front cover wash!)
     const channelGeo = new THREE.BoxGeometry(W - 0.22, 0.018, 0.034);
-    const ledGeo = new THREE.BoxGeometry(W - 0.26, 0.01, 0.02);
+    const ledGeo = new THREE.BoxGeometry(W - 0.26, 0.01, 0.022);
     for (const ly of [2.456, 1.356]) {
       const housing = new THREE.Mesh(channelGeo, this.darkSteelMat);
-      housing.position.set(0, ly + 0.002, 0.46);
+      housing.position.set(0, ly + 0.002, 0.5);
       this.shelfGroup.add(housing);
 
       const strip = new THREE.Mesh(ledGeo, this.ledStripMat);
-      strip.position.set(0, ly - 0.004, 0.46);
+      strip.position.set(0, ly - 0.004, 0.5);
       this.shelfGroup.add(strip);
 
-      const light = new THREE.PointLight('#ffbe78', 0.92, 4.2, 1.55);
-      light.position.set(0, ly - 0.15, 0.36);
-      this.shelfGroup.add(light);
-      this.shelfLights.push(light);
+      // Pair of diffused gallery wash lights positioned cleanly forward to illuminate covers evenly without specular hotspots
+      for (const lx of [-1.52, 1.52]) {
+        const light = new THREE.PointLight('#ffd6a6', 1.18, 6.2, 1.18);
+        light.position.set(lx, ly - 0.14, 1.12);
+        this.shelfGroup.add(light);
+        this.shelfLights.push(light);
+      }
     }
 
     // Brass "Now Playing" easel stand beside turntable
     this.buildEaselStand(SHELF_METRICS.easelPos.x, SHELF_METRICS.credenzaTopY, SHELF_METRICS.easelPos.z);
 
-    // 6 sliding machined metal bookends (1 per cubby bay)
+    // 6 sliding machined metal bookends (used when a bay holds >5 deep-stack records)
     const bookendGeo = new RoundedBoxGeometry(0.022, 0.62, 0.56, 2, 0.005);
     for (let i = 0; i < 6; i++) {
       const bookend = new THREE.Mesh(bookendGeo, this.metalAccentMat);
@@ -433,36 +444,54 @@ export class ShelfEnvironmentBuilder {
   }
 
   private buildWallGalleryLedge(): void {
-    // Elevated floating walnut & brass wall shelf mounted onto the acoustic slat wall
+    // Full-width elevated walnut & brass hero gallery rail featuring Liked Music & top collections
     const ledgeGroup = new THREE.Group();
-    ledgeGroup.position.set(1.31, 3.12, -1.08);
+    ledgeGroup.position.set(0, 3.22, -1.06);
 
-    const plank = new THREE.Mesh(new RoundedBoxGeometry(2.58, 0.044, 0.26, 3, 0.008), this.woodMat);
+    const plank = new THREE.Mesh(new RoundedBoxGeometry(4.68, 0.048, 0.28, 3, 0.008), this.woodMat);
     plank.castShadow = true;
     plank.receiveShadow = true;
     ledgeGroup.add(plank);
 
-    const lip = new THREE.Mesh(new RoundedBoxGeometry(2.58, 0.056, 0.018, 2, 0.005), this.metalAccentMat);
-    lip.position.set(0, 0.022, 0.122);
+    const lip = new THREE.Mesh(new RoundedBoxGeometry(4.68, 0.058, 0.02, 2, 0.005), this.metalAccentMat);
+    lip.position.set(0, 0.024, 0.132);
     ledgeGroup.add(lip);
 
-    // Two articulated brass picture spotlights illuminating the featured albums
-    for (const sx of [-0.59, 0.59]) {
+    // Engraved brass hero plaques under the 3 featured top-row slots
+    const heroPlaqueGeo = new THREE.BoxGeometry(0.42, 0.036, 0.008);
+    const heroLabels: Array<[number, string]> = [
+      [-1.44, '★ LIKED MUSIC'],
+      [0.0, '★ FAVORITES'],
+      [1.44, '★ FEATURED'],
+    ];
+    for (const [hx, lbl] of heroLabels) {
+      const mat = new THREE.MeshStandardMaterial({
+        map: createPlaqueTexture(lbl),
+        metalness: 0.76,
+        roughness: 0.26,
+      });
+      const plaque = new THREE.Mesh(heroPlaqueGeo, mat);
+      plaque.position.set(hx, 0.024, 0.145);
+      ledgeGroup.add(plaque);
+    }
+
+    // Three articulated brass picture spotlights illuminating the 3 hero albums
+    for (const sx of [-1.44, 0.0, 1.44]) {
       const spotMount = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.024, 20), this.metalAccentMat);
       spotMount.rotation.x = Math.PI / 2;
-      spotMount.position.set(sx, 1.18, -0.15);
+      spotMount.position.set(sx, 1.24, -0.15);
       ledgeGroup.add(spotMount);
 
       const armCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(sx, 1.18, -0.15),
-        new THREE.Vector3(sx, 1.24, 0.14),
-        new THREE.Vector3(sx, 1.15, 0.34),
+        new THREE.Vector3(sx, 1.24, -0.15),
+        new THREE.Vector3(sx, 1.3, 0.16),
+        new THREE.Vector3(sx, 1.2, 0.38),
       ]);
       const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 18, 0.008, 10, false), this.metalAccentMat);
       ledgeGroup.add(arm);
 
       const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.052, 0.11, 24), this.metalAccentMat);
-      hood.position.set(sx, 1.1, 0.36);
+      hood.position.set(sx, 1.15, 0.4);
       hood.rotation.x = 0.45;
       ledgeGroup.add(hood);
 
@@ -470,10 +499,15 @@ export class ShelfEnvironmentBuilder {
         new THREE.CircleGeometry(0.042, 18),
         new THREE.MeshBasicMaterial({ color: '#ffebd0' })
       );
-      bulb.position.set(sx, 1.055, 0.335);
+      bulb.position.set(sx, 1.105, 0.375);
       bulb.rotation.x = Math.PI / 2 + 0.45;
       ledgeGroup.add(bulb);
     }
+
+    // Soft gallery wash light illuminating the 3 top-ledge featured covers
+    const galleryWash = new THREE.PointLight('#ffe0b5', 1.35, 6.4, 1.35);
+    galleryWash.position.set(0, 1.05, 0.72);
+    ledgeGroup.add(galleryWash);
 
     this.shelfGroup.add(ledgeGroup);
   }
@@ -819,9 +853,9 @@ export class ShelfEnvironmentBuilder {
 
   public setAudioEnergy(energy: number): void {
     const e = Math.max(0, Math.min(1, energy));
-    this.ledStripMat.emissiveIntensity = 1.85 + e * 1.15;
+    this.ledStripMat.emissiveIntensity = 2.0 + e * 1.15;
     for (const light of this.shelfLights) {
-      light.intensity = 0.88 + e * 0.65;
+      light.intensity = 1.18 + e * 0.55;
     }
 
     // Animate dual analog VU needles (-0.68..+0.68 rad) & subtle woofer excursion

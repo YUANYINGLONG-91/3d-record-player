@@ -20,6 +20,7 @@ export interface NeteasePlaylistSummary {
   coverImgUrl: string;
   creator: string;
   trackCount: number;
+  specialType?: number;
   playCount?: number;
   description?: string;
 }
@@ -234,6 +235,7 @@ export async function fetchUserPlaylists(uid: number): Promise<NeteasePlaylistSu
       name: string;
       coverImgUrl?: string;
       trackCount?: number;
+      specialType?: number;
       playCount?: number;
       description?: string;
       creator?: { nickname?: string };
@@ -246,6 +248,7 @@ export async function fetchUserPlaylists(uid: number): Promise<NeteasePlaylistSu
     coverImgUrl: ensureHttps(p.coverImgUrl),
     creator: p.creator?.nickname || 'NetEase User',
     trackCount: p.trackCount ?? 0,
+    specialType: p.specialType,
     playCount: p.playCount,
     description: p.description,
   }));

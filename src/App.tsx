@@ -5,6 +5,7 @@ import {
   Grid2x2,
   Languages,
   Layers,
+  Loader2,
   Minus,
   Radio,
   RotateCcw,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import type {
   AlbumRecord,
+  MusicPlatformId,
   NeteaseUserProfile,
   PlaybackMode,
   QQUserProfile,
@@ -37,6 +39,12 @@ import { extractPaletteFromImage, loadSafeImage } from './three/ProceduralTextur
 import { fetchNeteaseProfile } from './services/neteaseService';
 import { fetchQqProfile } from './services/qqMusicService';
 import { fetchSpotifyProfile, handleSpotifyWebCallbackIfPresent } from './services/spotifyService';
+import {
+  isPlatformAlbum,
+  syncNeteaseAccountShelf,
+  syncQqAccountShelf,
+  syncSpotifyAccountShelf,
+} from './services/accountShelfSync';
 import { useI18n } from './i18n/I18nContext';
 import { SearchModal } from './components/SearchModal';
 import { UploadAlbumModal } from './components/UploadAlbumModal';
@@ -81,6 +89,8 @@ export function App() {
   const [neteaseProfile, setNeteaseProfile] = useState<NeteaseUserProfile | null>(null);
   const [qqProfile, setQqProfile] = useState<QQUserProfile | null>(null);
   const [spotifyProfile, setSpotifyProfile] = useState<SpotifyUserProfile | null>(null);
+  const [syncBanner, setSyncBanner] = useState<{ syncing: boolean; text: string } | null>(null);
+  const syncTimerRef = useRef<number>(0);
 
   const [editingAlbum, setEditingAlbum] = useState<AlbumRecord | null>(null);
   const [droppedFileAlbum, setDroppedFileAlbum] = useState<AlbumRecord | null>(null);
@@ -106,6 +116,118 @@ export function App() {
 
   const isDesktop = Boolean(typeof window !== 'undefined' && window.auralisDesktop?.isDesktop);
   const connectedCount = [neteaseProfile, qqProfile, spotifyProfile].filter(Boolean).length;
+
+  const showSyncToast = useCallback((text: string, syncing: boolean) => {
+    if (syncTimerRef.current) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = 0;
+    }
+    setSyncBanner({ syncing, text });
+    if (!syncing) {
+      syncTimerRef.current = window.setTimeout(() => {
+        setSyncBanner(null);
+      }, 4800);
+    }
+  }, []);
+
+  const syncAccountToShelf = useCallback(
+    async (
+      platform: MusicPlatformId,
+      profile: NeteaseUserProfile | QQUserProfile | SpotifyUserProfile
+    ) => {
+      showSyncToast(t('syncingAccount'), true);
+      try {
+        let synced: AlbumRecord[] = [];
+        if (platform === 'netease') {
+          synced = await syncNeteaseAccountShelf(profile as NeteaseUserProfile, 15);
+        } else if (platform === 'qqmusic') {
+          synced = await syncQqAccountShelf(profile as QQUserProfile, 15);
+        } else {
+          synced = await syncSpotifyAccountShelf(profile as SpotifyUserProfile, 15);
+        }
+
+        if (synced.length > 0) {
+          setAlbums((prev) => {
+            const incomingIds = new Set(synced.map((a) => a.id));
+            // Replace default curated albums & old copies from this platform; preserve user-uploaded custom vinyls & other connected platforms
+            const kept = prev.filter(
+              (a) =>
+                a.source !== 'curated' &&
+                !isPlatformAlbum(a, platform) &&
+                !incomingIds.has(a.id)
+            );
+            return [...synced, ...kept];
+          });
+          engineRef.current?.selectAlbum(null);
+          engineRef.current?.flyToPreset('overview');
+          showSyncToast(t('syncedAccountToast'), false);
+        } else {
+          setSyncBanner(null);
+        }
+      } catch {
+        setSyncBanner(null);
+      }
+    },
+    [showSyncToast, t]
+  );
+
+  const handlePlatformSignOutCleanup = useCallback(
+    (
+      platform: MusicPlatformId,
+      remainingConnected: boolean
+    ) => {
+      setAlbums((prev) => {
+        const next = prev.filter((a) => !isPlatformAlbum(a, platform));
+        if (next.length === 0 && !remainingConnected) {
+          return CURATED_ALBUMS;
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleNeteaseProfileChange = useCallback(
+    (nextProf: NeteaseUserProfile | null) => {
+      const wasSignedOut = !neteaseProfile;
+      setNeteaseProfile(nextProf);
+      if (nextProf && wasSignedOut) {
+        setAccountsOpen(false);
+        void syncAccountToShelf('netease', nextProf);
+      } else if (!nextProf && neteaseProfile) {
+        handlePlatformSignOutCleanup('netease', Boolean(qqProfile || spotifyProfile));
+      }
+    },
+    [neteaseProfile, qqProfile, spotifyProfile, syncAccountToShelf, handlePlatformSignOutCleanup]
+  );
+
+  const handleQqProfileChange = useCallback(
+    (nextProf: QQUserProfile | null) => {
+      const wasSignedOut = !qqProfile;
+      setQqProfile(nextProf);
+      if (nextProf && wasSignedOut) {
+        setAccountsOpen(false);
+        void syncAccountToShelf('qqmusic', nextProf);
+      } else if (!nextProf && qqProfile) {
+        handlePlatformSignOutCleanup('qqmusic', Boolean(neteaseProfile || spotifyProfile));
+      }
+    },
+    [qqProfile, neteaseProfile, spotifyProfile, syncAccountToShelf, handlePlatformSignOutCleanup]
+  );
+
+  const handleSpotifyProfileChange = useCallback(
+    (nextProf: SpotifyUserProfile | null) => {
+      const wasSignedOut = !spotifyProfile;
+      setSpotifyProfile(nextProf);
+      if (nextProf && wasSignedOut) {
+        setAccountsOpen(false);
+        void syncAccountToShelf('spotify', nextProf);
+      } else if (!nextProf && spotifyProfile) {
+        handlePlatformSignOutCleanup('spotify', Boolean(neteaseProfile || qqProfile));
+      }
+    },
+    [spotifyProfile, neteaseProfile, qqProfile, syncAccountToShelf, handlePlatformSignOutCleanup]
+  );
 
   const playAlbumRef = useRef<(album: AlbumRecord, trackIdx?: number) => void>(() => {});
   const toggleTurntableRef = useRef<() => void>(() => {});
@@ -208,6 +330,17 @@ export function App() {
       engineRef.current?.setLayoutMode(prefs.layoutMode);
       engineRef.current?.setAlbums(storedAlbums);
       setLoaded(true);
+
+      // Auto-replace default curated records on startup if user is already signed in (e.g. returning from Spotify OAuth or reopening app)
+      const onlyDefaultOrMissingPlatform = (plat: MusicPlatformId) =>
+        !storedAlbums.some((a) => isPlatformAlbum(a, plat));
+      if (ncmProf && onlyDefaultOrMissingPlatform('netease')) {
+        void syncAccountToShelf('netease', ncmProf);
+      } else if (qqProf && onlyDefaultOrMissingPlatform('qqmusic')) {
+        void syncAccountToShelf('qqmusic', qqProf);
+      } else if (spProf && onlyDefaultOrMissingPlatform('spotify')) {
+        void syncAccountToShelf('spotify', spProf);
+      }
     })();
 
     return () => {
@@ -553,6 +686,14 @@ export function App() {
         </div>
       </header>
 
+      {/* Floating Account Auto-Sync Banner */}
+      {syncBanner && (
+        <div className={`sync-toast-banner ${isDesktop ? 'below-titlebar' : ''}`}>
+          {syncBanner.syncing ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}
+          <span>{syncBanner.text}</span>
+        </div>
+      )}
+
       {/* Hover Peek Tooltip */}
       {hoveredAlbum && hoveredAlbum.album.id !== selectedAlbum?.id && (
         <div className="hover-tooltip" style={{ left: `${tooltipX}px`, top: `${tooltipY}px` }}>
@@ -690,9 +831,17 @@ export function App() {
         neteaseProfile={neteaseProfile}
         qqProfile={qqProfile}
         spotifyProfile={spotifyProfile}
-        onNeteaseProfileChange={setNeteaseProfile}
-        onQqProfileChange={setQqProfile}
-        onSpotifyProfileChange={setSpotifyProfile}
+        syncingShelf={Boolean(syncBanner?.syncing)}
+        onNeteaseProfileChange={handleNeteaseProfileChange}
+        onQqProfileChange={handleQqProfileChange}
+        onSpotifyProfileChange={handleSpotifyProfileChange}
+        onSyncPlatformShelf={async (plat) => {
+          const prof = plat === 'netease' ? neteaseProfile : plat === 'qqmusic' ? qqProfile : spotifyProfile;
+          if (prof) {
+            setAccountsOpen(false);
+            await syncAccountToShelf(plat, prof);
+          }
+        }}
         onAddAlbums={(list, playFirst) => handleAddAlbums(list, playFirst)}
         onClose={() => setAccountsOpen(false)}
       />
