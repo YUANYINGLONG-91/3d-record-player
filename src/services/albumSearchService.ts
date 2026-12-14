@@ -45,7 +45,7 @@ export async function searchOnlineAlbums(query: string): Promise<{
   if (!trimmed) return { results: [], providerLabel: '' };
 
   let rawResults: ItunesAlbumRaw[] = [];
-  let providerLabel = 'Apple Music / iTunes 曲库';
+  let providerLabel = 'Apple Music / iTunes Catalog';
 
   // 1. Try Vite dev/preview proxy endpoint when running locally
   const isLocalVite =

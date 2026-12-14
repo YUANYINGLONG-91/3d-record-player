@@ -157,7 +157,7 @@ const SEEDS: RawSeed[] = [
       ['Wavy Gravy', '5:47'],
       ['Saturday Night Blues', '6:16'],
     ],
-    notes: '180g 钴蓝彩胶复刻版，模拟母带直刻，低频温暖通透。',
+    notes: '180g cobalt-blue audiophile reissue, direct analog master cut.',
   },
   {
     id: 'curated-pacific-breeze',
@@ -181,7 +181,7 @@ const SEEDS: RawSeed[] = [
       ['Silent Screamer', '5:29'],
       ['Your Eyes', '3:14'],
     ],
-    notes: '东京八十年代都会日落氛围，半透明琥珀金限定彩胶。',
+    notes: '1980s Tokyo coastal dusk groove pressed on translucent amber gold vinyl.',
   },
   {
     id: 'curated-prism-echoes',
@@ -205,7 +205,7 @@ const SEEDS: RawSeed[] = [
       ['Us and Them', '7:49'],
       ['Brain Eclipse', '5:51'],
     ],
-    notes: '经典三棱镜概念专辑，典藏级 180g 重磅黑胶。',
+    notes: 'Iconic prism concept album pressed on heavyweight 180g black vinyl.',
   },
   {
     id: 'curated-kyoto-rain',
@@ -228,7 +228,7 @@ const SEEDS: RawSeed[] = [
       ['Paper Lanterns', '3:44'],
       ['Rain on Tatami', '6:12'],
     ],
-    notes: '磨砂透明胶片，附带京都爵士吃茶店质感。',
+    notes: 'Frosted clear limited pressing inspired by Kyoto jazz kissa listening bars.',
   },
   {
     id: 'curated-velvet-horizon',
@@ -252,7 +252,7 @@ const SEEDS: RawSeed[] = [
       ['Touch (Analogue)', '8:18'],
       ['Contact', '6:21'],
     ],
-    notes: '全模拟合成器与现场鼓机录制，180g 高密度黑胶。',
+    notes: 'All-analog modular synthesizers and live studio drums on 180g audiophile vinyl.',
   },
   {
     id: 'curated-terracotta',
@@ -275,7 +275,7 @@ const SEEDS: RawSeed[] = [
       ['Clay & Jasmine', '4:05'],
       ['Rio Midnight', '5:11'],
     ],
-    notes: '牛皮纸特种封面搭配宝石红透明彩胶。',
+    notes: 'Uncoated kraft board jacket paired with translucent ruby-red vinyl.',
   },
   {
     id: 'curated-nordic-wire',
@@ -299,7 +299,7 @@ const SEEDS: RawSeed[] = [
       ['Ypsilon', '4:50'],
       ['Doria', '4:18'],
     ],
-    notes: '北欧极简室内弦乐，薄荷奶白限定压片。',
+    notes: 'Minimalist Nordic chamber strings on limited mint-cream colored wax.',
   },
   {
     id: 'curated-tidal-pulse',
@@ -322,7 +322,7 @@ const SEEDS: RawSeed[] = [
       ['Sea Watch', '3:54'],
       ['Anasickmodular', '3:12'],
     ],
-    notes: '高频细节丰富，模拟音墙动态层次出众。',
+    notes: 'Rich high-frequency detail with wide analog dynamic range.',
   },
   {
     id: 'curated-kind-of-gold',
@@ -345,7 +345,7 @@ const SEEDS: RawSeed[] = [
       ['Blue in Green', '5:37'],
       ['All Blues', '11:33'],
     ],
-    notes: '调式爵士巅峰之作，厚卡纸原版封套复刻。',
+    notes: 'Landmark modal jazz session in heavyweight linen-textured archival sleeve.',
   },
   {
     id: 'curated-crimson-velvet',
@@ -368,7 +368,7 @@ const SEEDS: RawSeed[] = [
       ['Epitaph', '8:47'],
       ['Moonchild', '12:13'],
     ],
-    notes: '猩红彩胶珍藏版，哑光封套质感细腻。',
+    notes: 'Collector crimson pressing with laminated semi-gloss sleeve finish.',
   },
   {
     id: 'curated-shibuya-night',
@@ -391,7 +391,7 @@ const SEEDS: RawSeed[] = [
       ['Remember Summer Days', '4:55'],
       ['Last Summer Whisper', '5:02'],
     ],
-    notes: '涩谷深夜霓虹放克律动，透明钴蓝限定盘。',
+    notes: 'Late-night Shibuya funk grooves pressed on translucent cobalt blue vinyl.',
   },
   {
     id: 'curated-desert-mirage',
@@ -414,7 +414,7 @@ const SEEDS: RawSeed[] = [
       ['Ténéré Tàqqàl', '4:19'],
       ['Nànnuflày', '5:06'],
     ],
-    notes: '粗粝牛皮纸封套与沙漠日落琥珀胶盘。',
+    notes: 'Textured kraft sleeve paired with desert sunset amber gold vinyl.',
   },
 ];
 

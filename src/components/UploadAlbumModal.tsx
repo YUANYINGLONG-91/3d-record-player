@@ -12,18 +12,18 @@ interface UploadAlbumModalProps {
 }
 
 const VINYL_FINISHES: Array<{ value: VinylFinish; label: string; color: string }> = [
-  { value: 'black-180g', label: '180g 经典黑胶', color: '#141418' },
-  { value: 'ruby-red', label: '宝石红透明彩胶', color: '#8f1323' },
-  { value: 'cobalt-blue', label: '深海钴蓝彩胶', color: '#16499c' },
-  { value: 'amber-gold', label: '琥珀金透明彩胶', color: '#c47619' },
-  { value: 'mint-cream', label: '薄荷奶白彩胶', color: '#9fc7b2' },
-  { value: 'frosted-clear', label: '磨砂半透明胶', color: '#cad8de' },
+  { value: 'black-180g', label: '180g Classic Black', color: '#141418' },
+  { value: 'ruby-red', label: 'Translucent Ruby Red', color: '#8f1323' },
+  { value: 'cobalt-blue', label: 'Deep Cobalt Blue', color: '#16499c' },
+  { value: 'amber-gold', label: 'Amber Gold', color: '#c47619' },
+  { value: 'mint-cream', label: 'Mint Cream', color: '#9fc7b2' },
+  { value: 'frosted-clear', label: 'Frosted Clear', color: '#cad8de' },
 ];
 
 const JACKET_FINISHES: Array<{ value: JacketFinish; label: string }> = [
-  { value: 'matte-linen', label: '哑光亚麻特种纸' },
-  { value: 'semi-gloss', label: '半光覆膜卡纸' },
-  { value: 'kraft-board', label: '复古牛皮纸板' },
+  { value: 'matte-linen', label: 'Matte Linen Stock' },
+  { value: 'semi-gloss', label: 'Semi-Gloss Laminated' },
+  { value: 'kraft-board', label: 'Vintage Kraft Board' },
 ];
 
 function parseTracks(raw: string, fallbackTitle: string): TrackItem[] {
@@ -127,7 +127,6 @@ export const UploadAlbumModal: React.FC<UploadAlbumModalProps> = ({
     const finalTitle = title.trim() || 'Untitled Custom LP';
     const finalArtist = artist.trim() || 'Private Collector';
 
-    // Generate clean fallback typographic cover if user didn't upload an image
     let finalCover = coverUrl;
     if (!finalCover) {
       const c = document.createElement('canvas');
@@ -172,7 +171,7 @@ export const UploadAlbumModal: React.FC<UploadAlbumModalProps> = ({
       tracks: parseTracks(tracksText, finalTitle),
       audioUrl: audioUrl || undefined,
       source: 'uploaded',
-      notes: notes.trim() || '用户自定义上传封面与黑胶压片。',
+      notes: notes.trim() || 'Custom user-uploaded cover artwork and vinyl pressing.',
       createdAt: editingAlbum?.createdAt ?? Date.now(),
     };
 
@@ -187,11 +186,11 @@ export const UploadAlbumModal: React.FC<UploadAlbumModalProps> = ({
           <div className="modal-title-group">
             <Disc3 size={20} className="accent-text" />
             <div>
-              <h2>{editingAlbum ? '编辑专辑与封面材质' : '上传自定义专辑与黑胶封面'}</h2>
-              <p>支持拖拽封面图片（PNG/JPG/WebP）及可选音频文件（MP3/WAV/FLAC），自动提取脊背与盘芯色板</p>
+              <h2>{editingAlbum ? 'Edit Album & Pressing Finish' : 'Upload Custom Album & Cover Art'}</h2>
+              <p>Drag & drop cover artwork (PNG/JPG/WebP) and optional audio (MP3/WAV/FLAC); spine and label palette auto-extract</p>
             </div>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭上传窗口">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close upload modal">
             <X size={18} />
           </button>
         </div>
@@ -210,12 +209,12 @@ export const UploadAlbumModal: React.FC<UploadAlbumModalProps> = ({
                 onClick={() => coverInputRef.current?.click()}
               >
                 {coverUrl ? (
-                  <img src={coverUrl} alt="封面预览" className="cover-preview-img" />
+                  <img src={coverUrl} alt="Cover preview" className="cover-preview-img" />
                 ) : (
                   <div className="dropzone-placeholder">
                     <ImagePlus size={34} />
-                    <span>点击或拖入专辑封面图</span>
-                    <small>建议 1:1 正方形高分辨率图像</small>
+                    <span>Click or drop album cover art</span>
+                    <small>Recommended: 1:1 high-res square image</small>
                   </div>
                 )}
                 <input
@@ -237,7 +236,7 @@ export const UploadAlbumModal: React.FC<UploadAlbumModalProps> = ({
                   onClick={() => backCoverInputRef.current?.click()}
                 >
                   <Upload size={13} />
-                  {backCoverUrl ? '已传封底图 (点击更换)' : '可选：上传自定义封底图'}
+                  {backCoverUrl ? 'Back Cover Ready (Replace)' : 'Optional: Upload Back Cover'}
                 </button>
                 <input
                   ref={backCoverInputRef}
@@ -256,7 +255,7 @@ export const UploadAlbumModal: React.FC<UploadAlbumModalProps> = ({
                   onClick={() => audioInputRef.current?.click()}
                 >
                   <Music size={13} />
-                  {audioName ? `音轨: ${audioName}` : audioUrl ? '已绑定音频 (更换)' : '可选：上传专辑音频文件'}
+                  {audioName ? `Audio: ${audioName}` : audioUrl ? 'Audio Linked (Replace)' : 'Optional: Upload Audio Track'}
                 </button>
                 <input
                   ref={audioInputRef}
@@ -271,11 +270,11 @@ export const UploadAlbumModal: React.FC<UploadAlbumModalProps> = ({
               </div>
 
               <div className="palette-strip">
-                <span>自动提取脊背/盘芯配色：</span>
+                <span>Extracted Sleeve & Label Palette:</span>
                 <div className="swatches">
-                  <span style={{ background: palette.primary }} title="主色" />
-                  <span style={{ background: palette.secondary }} title="副色" />
-                  <span style={{ background: palette.accent }} title="强调色" />
+                  <span style={{ background: palette.primary }} title="Primary" />
+                  <span style={{ background: palette.secondary }} title="Secondary" />
+                  <span style={{ background: palette.accent }} title="Accent" />
                 </div>
               </div>
             </div>
@@ -283,45 +282,45 @@ export const UploadAlbumModal: React.FC<UploadAlbumModalProps> = ({
             <div className="upload-right">
               <div className="form-grid-2">
                 <label className="field">
-                  <span>专辑名称 *</span>
+                  <span>Album Title *</span>
                   <input
                     type="text"
                     required
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    placeholder="例如：After Hours / 范特西"
+                    placeholder="e.g. After Hours / Discovery"
                   />
                 </label>
                 <label className="field">
-                  <span>艺术家 / 乐队 *</span>
+                  <span>Artist / Band *</span>
                   <input
                     type="text"
                     required
                     value={artist}
                     onChange={(e) => setArtist(e.target.value)}
-                    placeholder="例如：The Weeknd"
+                    placeholder="e.g. The Weeknd"
                   />
                 </label>
                 <label className="field">
-                  <span>发行年份</span>
+                  <span>Release Year</span>
                   <input type="text" value={year} onChange={(e) => setYear(e.target.value)} placeholder="2024" />
                 </label>
                 <label className="field">
-                  <span>音乐流派</span>
+                  <span>Genre</span>
                   <input type="text" value={genre} onChange={(e) => setGenre(e.target.value)} placeholder="Jazz / Synthwave" />
                 </label>
                 <label className="field">
-                  <span>唱片厂牌</span>
+                  <span>Record Label</span>
                   <input type="text" value={label} onChange={(e) => setLabel(e.target.value)} />
                 </label>
                 <label className="field">
-                  <span>目录编号 (脊背印字)</span>
+                  <span>Catalog No. (Spine Print)</span>
                   <input type="text" value={catalogNo} onChange={(e) => setCatalogNo(e.target.value)} />
                 </label>
               </div>
 
               <div className="field">
-                <span>黑胶盘片压制颜色 (高精物理材质)</span>
+                <span>Vinyl Pressing Finish (PBR Shader)</span>
                 <div className="vinyl-swatch-grid">
                   {VINYL_FINISHES.map((vf) => (
                     <button
@@ -338,7 +337,7 @@ export const UploadAlbumModal: React.FC<UploadAlbumModalProps> = ({
               </div>
 
               <label className="field">
-                <span>封套纸张质感</span>
+                <span>Jacket Paper Stock</span>
                 <select value={jacketFinish} onChange={(e) => setJacketFinish(e.target.value as JacketFinish)}>
                   {JACKET_FINISHES.map((jf) => (
                     <option key={jf.value} value={jf.value}>
@@ -349,7 +348,7 @@ export const UploadAlbumModal: React.FC<UploadAlbumModalProps> = ({
               </label>
 
               <label className="field">
-                <span>曲目列表 (每行一首，支持“歌名 - 时长”)</span>
+                <span>Tracklist (one per line, "Title - Duration")</span>
                 <textarea
                   rows={4}
                   value={tracksText}
@@ -358,12 +357,12 @@ export const UploadAlbumModal: React.FC<UploadAlbumModalProps> = ({
               </label>
 
               <label className="field">
-                <span>收藏备注</span>
+                <span>Collector Notes</span>
                 <input
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="首版编号、压片工艺或听感笔记..."
+                  placeholder="First pressing details, mastering notes..."
                 />
               </label>
             </div>
@@ -371,11 +370,11 @@ export const UploadAlbumModal: React.FC<UploadAlbumModalProps> = ({
 
           <div className="modal-footer">
             <button type="button" className="btn-secondary" onClick={onClose}>
-              取消
+              Cancel
             </button>
             <button type="submit" className="btn-primary">
               <Disc3 size={16} />
-              {editingAlbum ? '保存修改并刷新 3D 模型' : '压制并上架到 3D 唱片架'}
+              {editingAlbum ? 'Save & Refresh 3D Model' : 'Press & Add to 3D Shelf'}
             </button>
           </div>
         </form>

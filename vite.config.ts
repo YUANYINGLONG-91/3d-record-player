@@ -44,7 +44,7 @@ async function handleApiMiddleware(req: IncomingMessage, res: ServerResponse, ne
       upstream.searchParams.set('term', query);
       upstream.searchParams.set('entity', 'album');
       upstream.searchParams.set('limit', String(limit));
-      upstream.searchParams.set('lang', 'zh_cn');
+      upstream.searchParams.set('lang', 'en_us');
 
       const response = await fetch(upstream.toString(), {
         headers: { 'User-Agent': 'VinylShelfStudio/1.0' },

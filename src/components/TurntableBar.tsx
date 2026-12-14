@@ -49,9 +49,9 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
     return (
       <div className="turntable-bar idle">
         <Disc3 size={18} className="muted-icon" />
-        <span>双击架上任意唱片或点击“播放”即可落针至 3D 黑胶唱机</span>
+        <span>Double-click any record or click the 3D turntable to drop the needle</span>
         <button type="button" className="btn-ghost small" onClick={onFocusTurntable}>
-          特写黑胶唱机
+          Focus Turntable
         </button>
       </div>
     );
@@ -61,7 +61,7 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
 
   return (
     <div className="turntable-bar active">
-      <button type="button" className="now-playing-cover" onClick={onFocusTurntable} title="视角切至黑胶唱机">
+      <button type="button" className="now-playing-cover" onClick={onFocusTurntable} title="Focus Turntable Camera">
         <img src={album.coverUrl} alt={album.title} />
         <span className={`mini-disc-spin ${isPlaying ? 'spinning' : ''}`} />
       </button>
@@ -70,18 +70,18 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
         <div className="np-title">{track?.title || album.title}</div>
         <div className="np-sub">
           {album.artist} · {album.title}
-          {isSynthesized && <em className="synth-pill">模拟黑胶氛围合成</em>}
+          {isSynthesized && <em className="synth-pill">Analog Synth Preview</em>}
         </div>
       </div>
 
       <div className="transport-controls">
-        <button type="button" className="icon-btn" onClick={onPrevTrack} aria-label="上一曲">
+        <button type="button" className="icon-btn" onClick={onPrevTrack} aria-label="Previous Track">
           <SkipBack size={16} />
         </button>
-        <button type="button" className="play-circle-btn" onClick={onTogglePlay} aria-label={isPlaying ? '暂停' : '播放'}>
+        <button type="button" className="play-circle-btn" onClick={onTogglePlay} aria-label={isPlaying ? 'Pause' : 'Play'}>
           {isPlaying ? <Pause size={16} /> : <Play size={16} />}
         </button>
-        <button type="button" className="icon-btn" onClick={onNextTrack} aria-label="下一曲">
+        <button type="button" className="icon-btn" onClick={onNextTrack} aria-label="Next Track">
           <SkipForward size={16} />
         </button>
       </div>
@@ -95,7 +95,7 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
           step={0.002}
           value={progress}
           onChange={(e) => onSeek(Number(e.target.value))}
-          aria-label="播放进度"
+          aria-label="Playback Progress"
         />
         <span className="time-code">{fmtTime(duration)}</span>
       </div>
@@ -105,10 +105,10 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
           type="button"
           className={`crackle-toggle ${crackleEnabled ? 'on' : ''}`}
           onClick={onToggleCrackle}
-          title="切换模拟黑胶唱针炒豆声底噪"
+          title="Toggle authentic vinyl surface crackle"
         >
           <Radio size={13} />
-          <span>黑胶底噪</span>
+          <span>Crackle</span>
         </button>
 
         <div className="volume-box">
@@ -120,7 +120,7 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
             step={0.02}
             value={volume}
             onChange={(e) => onChangeVolume(Number(e.target.value))}
-            aria-label="音量"
+            aria-label="Volume"
           />
         </div>
       </div>

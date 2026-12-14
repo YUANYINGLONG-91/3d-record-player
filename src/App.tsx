@@ -28,9 +28,9 @@ import { AlbumInspectorDrawer } from './components/AlbumInspectorDrawer';
 import { TurntableBar } from './components/TurntableBar';
 
 const THEME_OPTIONS: Array<{ id: ShelfMaterialTheme; label: string; color: string }> = [
-  { id: 'walnut-brass', label: '美国胡桃木 × 黄铜', color: '#6b4228' },
-  { id: 'obsidian-steel', label: '曜石黑木 × 钢灰', color: '#22242a' },
-  { id: 'birch-silver', label: '北欧白桦 × 阳极银', color: '#d4be9d' },
+  { id: 'walnut-brass', label: 'American Walnut & Brass', color: '#6b4228' },
+  { id: 'obsidian-steel', label: 'Obsidian Wood & Steel', color: '#22242a' },
+  { id: 'birch-silver', label: 'Nordic Birch & Silver', color: '#d4be9d' },
 ];
 
 export function App() {
@@ -63,7 +63,6 @@ export function App() {
   const [droppedFileAlbum, setDroppedFileAlbum] = useState<AlbumRecord | null>(null);
   const [isViewportDragging, setIsViewportDragging] = useState(false);
 
-  // Playback state
   const [playingAlbum, setPlayingAlbum] = useState<AlbumRecord | null>(null);
   const [playingTrackIdx, setPlayingTrackIdx] = useState(0);
   const [playback, setPlayback] = useState<PlaybackSnapshot>({
@@ -96,7 +95,6 @@ export function App() {
     }
   };
 
-  // Boot storage + Three.js engine + Audio engine
   useEffect(() => {
     let active = true;
 
@@ -163,7 +161,6 @@ export function App() {
     };
   }, []);
 
-  // Sync albums to Three.js + IndexedDB
   useEffect(() => {
     if (!loaded) return;
     engineRef.current?.setAlbums(albums);
@@ -181,12 +178,10 @@ export function App() {
     }
   }, [albums, loaded]);
 
-  // Sync turntable 3D model state
   useEffect(() => {
     engineRef.current?.setPlaybackState(playingAlbum, playback.isPlaying, playback.progress);
   }, [playingAlbum, playback.isPlaying, playback.progress]);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -260,7 +255,6 @@ export function App() {
     engineRef.current?.flyToPreset('overview');
   };
 
-  // Drag & Drop an image file directly anywhere onto the 3D scene
   const handleViewportDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setIsViewportDragging(false);
@@ -336,7 +330,7 @@ export function App() {
             }}
           >
             <Search size={14} />
-            <span>搜索架上唱片或在线曲库...</span>
+            <span>Search shelf or online catalog...</span>
             <kbd>/</kbd>
           </button>
 
@@ -349,7 +343,7 @@ export function App() {
             }}
           >
             <Globe size={14} />
-            在线搜专辑
+            Online Catalog
           </button>
 
           <button
@@ -362,19 +356,19 @@ export function App() {
             }}
           >
             <Upload size={14} />
-            上传专辑 / 封面
+            Upload Album
           </button>
         </div>
 
         <div className="hud-group">
-          <div className="segmented-control" role="group" aria-label="唱片架排列方式">
+          <div className="segmented-control" role="group" aria-label="Shelf Layout Mode">
             <button
               type="button"
               className={`seg-btn ${layoutMode === 'collector-rack' ? 'active' : ''}`}
               onClick={() => handleChangeLayout('collector-rack')}
             >
               <Layers size={13} />
-              立式唱片架
+              Collector Rack
             </button>
             <button
               type="button"
@@ -382,7 +376,7 @@ export function App() {
               onClick={() => handleChangeLayout('front-gallery')}
             >
               <Grid2x2 size={13} />
-              封面陈列墙
+              Gallery Wall
             </button>
             <button
               type="button"
@@ -390,11 +384,11 @@ export function App() {
               onClick={() => handleChangeLayout('turntable-stage')}
             >
               <Disc3 size={13} />
-              唱机舞台
+              Turntable Stage
             </button>
           </div>
 
-          <div className="theme-dots" aria-label="唱片架材质">
+          <div className="theme-dots" aria-label="Shelf Material Theme">
             {THEME_OPTIONS.map((t) => (
               <button
                 key={t.id}
@@ -411,7 +405,8 @@ export function App() {
           <button
             type="button"
             className="icon-btn"
-            title="重置 3D 镜头视角"
+            title="Reset 3D Camera View"
+            aria-label="Reset 3D Camera View"
             onClick={() => {
               engineRef.current?.selectAlbum(null);
               engineRef.current?.flyToPreset(layoutMode === 'front-gallery' ? 'gallery' : 'overview');
@@ -434,7 +429,7 @@ export function App() {
             <div className="hover-tooltip-sub">
               {hoveredAlbum.album.artist} · {hoveredAlbum.album.year}
             </div>
-            <div className="hover-tooltip-hint">点击抽出检视 · 双击唱机播放</div>
+            <div className="hover-tooltip-hint">Click to inspect · Double-click to spin</div>
           </div>
         </div>
       )}
@@ -516,7 +511,7 @@ export function App() {
           className="hint-chip"
           onClick={() => engineRef.current?.flyToPreset('lower-shelf')}
         >
-          下层架视角
+          Lower Shelf View
         </button>
         <button
           type="button"
@@ -526,17 +521,17 @@ export function App() {
             setQualityMode(next);
             engineRef.current?.setQualityMode(next);
           }}
-          title="切换 3D 渲染分辨率档位"
+          title="Toggle 3D Render Resolution"
         >
-          <Sparkles size={12} /> {qualityMode === 'ultra' ? '高精画质' : '流畅节能'}
+          <Sparkles size={12} /> {qualityMode === 'ultra' ? 'Ultra PBR' : 'Balanced'}
         </button>
         <button
           type="button"
           className="hint-chip"
           onClick={handleResetDemoShelf}
-          title="恢复默认典藏黑胶唱片库"
+          title="Restore Default Curated Collection"
         >
-          <RotateCcw size={12} /> 恢复典藏曲库
+          <RotateCcw size={12} /> Reset Curated Set
         </button>
       </div>
 
@@ -579,7 +574,7 @@ export function App() {
       {isViewportDragging && (
         <div className="viewport-drop-overlay">
           <Upload size={44} />
-          <h3>松开鼠标即可将该专辑封面压制成 3D 黑胶唱片</h3>
+          <h3>Drop album cover art to press onto a 3D vinyl record</h3>
         </div>
       )}
     </div>

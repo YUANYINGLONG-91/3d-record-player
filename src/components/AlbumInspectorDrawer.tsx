@@ -29,12 +29,12 @@ interface AlbumInspectorDrawerProps {
 }
 
 const FINISH_NAMES: Record<AlbumRecord['vinylFinish'], string> = {
-  'black-180g': '180g 经典黑胶',
-  'ruby-red': '宝石红透明彩胶',
-  'cobalt-blue': '深海钴蓝彩胶',
-  'amber-gold': '琥珀金彩胶',
-  'mint-cream': '薄荷奶白彩胶',
-  'frosted-clear': '磨砂透明胶',
+  'black-180g': '180g Classic Black',
+  'ruby-red': 'Translucent Ruby Red',
+  'cobalt-blue': 'Deep Cobalt Blue',
+  'amber-gold': 'Amber Gold',
+  'mint-cream': 'Mint Cream',
+  'frosted-clear': 'Frosted Clear',
 };
 
 export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
@@ -58,12 +58,12 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
   const isThisPlaying = playingAlbumId === album.id && isPlaying;
 
   return (
-    <aside className="inspector-drawer" aria-label="专辑细节检视面板">
+    <aside className="inspector-drawer" aria-label="Album 3D Inspector">
       <div className="inspector-header">
-        <span className="eyebrow">3D 实体检视 · {album.catalogNo}</span>
+        <span className="eyebrow">3D INSPECTOR · {album.catalogNo}</span>
         <button type="button" className="btn-ghost small" onClick={onReturnToShelf}>
           <Undo2 size={14} />
-          放回架上 (Esc)
+          Return (Esc)
         </button>
       </div>
 
@@ -84,7 +84,7 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
         <div className="slider-row">
           <div className="slider-label">
             <SlidersHorizontal size={13} />
-            <span>抽出黑胶唱盘</span>
+            <span>Slide Vinyl Disc</span>
             <strong>{Math.round(vinylPull * 100)}%</strong>
           </div>
           <input
@@ -104,7 +104,7 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
             onClick={onToggleFlip}
           >
             <FlipHorizontal2 size={14} />
-            {isFlipped ? '看回封面' : '翻看封底'}
+            {isFlipped ? 'Show Front' : 'Flip Back'}
           </button>
 
           <button
@@ -113,7 +113,7 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
             onClick={onToggleSpin}
           >
             <RotateCw size={14} className={isSpinning ? 'spin-slow' : ''} />
-            {isSpinning ? '停止盘面旋转' : '盘面光影旋转'}
+            {isSpinning ? 'Stop Spin' : 'Spin Disc'}
           </button>
         </div>
 
@@ -123,7 +123,7 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
           onClick={() => onPlayAlbum(album, 0)}
         >
           <Play size={15} />
-          {isThisPlaying ? '正在唱机上播放中 — 从头重放' : '放到直驱黑胶唱机上播放'}
+          {isThisPlaying ? 'Playing on Turntable — Restart' : 'Play on Direct-Drive Turntable'}
         </button>
       </div>
 
@@ -132,8 +132,8 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
       <div className="tracklist-section">
         <div className="section-label">
           <Disc3 size={13} />
-          <span>曲目表 ({album.tracks.length})</span>
-          <small>点击曲目即刻落针试听</small>
+          <span>Tracklist ({album.tracks.length})</span>
+          <small>Click any track to drop needle</small>
         </div>
         <div className="tracklist-scroll">
           {album.tracks.map((track: TrackItem, idx: number) => {
@@ -156,14 +156,14 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
 
       <div className="inspector-footer">
         <button type="button" className="btn-secondary small" onClick={() => onEditAlbum(album)}>
-          <Edit3 size={13} /> 编辑封面 / 材质
+          <Edit3 size={13} /> Edit Cover / Wax
         </button>
         <button
           type="button"
           className="btn-danger small"
           onClick={() => onDeleteAlbum(album.id)}
         >
-          <Trash2 size={13} /> 下架移除
+          <Trash2 size={13} /> Remove
         </button>
       </div>
     </aside>

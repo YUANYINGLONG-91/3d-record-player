@@ -1,29 +1,47 @@
 # AURALIS — 3D Vinyl Record Shelf & Listening Room
 
-基于 **Three.js + React + TypeScript** 构建的高精度 3D 黑胶唱片架与试听室网页应用。
+An interactive, high-precision 3D vinyl record showcase and direct-drive turntable listening room built with **Three.js**, **React**, and **TypeScript**.
 
-## 核心亮点
+**Live Demo:** [https://yuanyinglong-91.github.io/vinyl-3d-shelf/](https://yuanyinglong-91.github.io/vinyl-3d-shelf/)
 
-- **高精度物理建模**：
-  - `128` 细分 `LatheGeometry` 12 寸黑胶盘片截面（外缘防滑凸环、导音斜坡、音轨间隔环、死区滑道、凸起标签台阶、真中心主轴孔）。
-  - 1024×1024 程序化同心微纹法线贴图（`normalMap`）与粗糙度贴图（`roughnessMap`），搭配清漆物理材质（`MeshPhysicalMaterial`）呈现真实黑胶径向反射光晕。
-  - 中空开口黑胶封套（含内侧纸质防尘内衬与半圆拇指切口）及自动生成的脊背排版、封底曲目表与盘芯标签。
-  - 直驱黑胶唱机（`TurntableModel`）：CNC 频闪点铝合金转盘、橡胶垫、S 型唱臂管、黄铜配重块、动圈唱头与随播放进度实时寻迹动画。
-- **双模式搜索**：
-  - **架上检索**：按专辑名、艺人、年份、流派或曲目即时检索，并在 3D 唱片架上高亮突出并拉近镜头。
-  - **在线搜专辑**：直接在网页内检索全球曲库封面与曲目，一键选择黑胶压制颜色并上架至 3D 唱片架。
-- **自定义上传**：支持拖放或上传个人专辑封面、封底图片及音频文件（MP3/WAV/FLAC），自动提取封面色板并持久化存储至浏览器 IndexedDB。
-- **多种展示视角与材质主题**：立式唱片架 / 封面陈列墙 / 唱机舞台三种布局，美国胡桃木×黄铜 / 曜石黑×钢灰 / 北欧白桦×银三种材质切换。
+## Highlights
 
-## 本地运行
+- **High-Precision 3D Vinyl & Sleeve Modeling**
+  - **192-segment `LatheGeometry` 12" 180g LP profile** featuring outer beaded guard rim, lead-in bevel, playing grooves, dead-wax run-out area, raised label shoulder, and true center spindle hole.
+  - **GPU-procedural anti-aliased micro-grooves & radial anisotropy shader** (`MeshPhysicalMaterial` + custom GLSL `onBeforeCompile`) rendering realistic concentric spiral tracks, glossy inter-track spacer bands, and physically accurate rotating figure-8 ("bowtie") specular highlights with zero moiré aliasing.
+  - **Hollow 5-panel LP jacket** with open right pocket, die-cut archival paper inner sleeve (thumb cutout), subtle front ring-wear, auto-typeset readable spines, back cover tracklists & barcodes, and 1024px curved-typography center labels.
+  - **6 Vinyl Pressing Finishes & 3 Jacket Paper Stocks**: 180g Classic Black, Translucent Ruby Red, Deep Cobalt Blue, Amber Gold, Mint Cream, and Frosted Clear; Matte Linen, Semi-Gloss Laminated, and Kraft Board.
+- **Direct-Drive Audiophile Turntable**
+  - Precision-milled aluminum platter with dual-row 72-dot `InstancedMesh` stroboscope rim, machined brass record stabilizer clamp, illuminated amber strobe prism, 33/45 RPM selectors, pitch fader, S-shaped chrome tonearm, calibrated brass counterweight, anti-skate dial, and moving-coil cartridge tracking live playback progress at `33⅓ RPM`.
+  - Click directly on the 3D turntable to play or pause, or click the exposed disc in Inspect Mode to slide it in and out.
+- **Dual-Mode In-App Search**
+  - **Shelf Search**: Instant filtering across title, artist, genre, year, label, catalog number, and tracks with live 3D shelf highlighting and genre chips.
+  - **Online Catalog Search**: Search millions of real albums directly from the web app (Apple Music / iTunes Search API with MusicBrainz + Cover Art Archive fallback), pick a custom vinyl pressing color, and press albums onto your 3D shelf with automatic tracklists and color palette extraction.
+- **Custom Album & Cover Upload**
+  - Drag and drop cover images anywhere onto the 3D viewport or use the Upload Studio to add custom front/back cover artwork and optional local audio files (`MP3 / WAV / FLAC / OGG`). All custom collections and preferences persist locally via **IndexedDB**.
+- **Multiple Layouts & Finishes**
+  - Switch between **Collector Rack**, **Front Gallery**, and **Turntable Stage** views with 3-axis physical shelf-clearance pathing and record-store neighbor-parting hover physics.
+  - Choose from **American Walnut & Brass**, **Obsidian Wood & Steel**, and **Nordic Birch & Silver** credenza themes, plus an **Ultra / Balanced** render quality toggle.
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| --- | --- |
+| `/` | Open Shelf & Online Search |
+| `Esc` | Close modal or return inspected album to shelf |
+| `Space` | Play / Pause turntable |
+| `←` / `→` | Step through albums while inspecting |
+
+## Local Development
 
 ```bash
 npm install
 npm run dev
 ```
 
-## 构建生产版本
+## Production Build
 
 ```bash
 npm run build
+npm run preview
 ```

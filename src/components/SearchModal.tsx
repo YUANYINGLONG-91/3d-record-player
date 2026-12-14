@@ -15,15 +15,15 @@ interface SearchModalProps {
   onAddOnlineAlbum: (album: AlbumRecord) => void;
 }
 
-const HOT_QUERIES = ['City Pop', 'Miles Davis', 'Daft Punk', '坂本龙一', '周杰伦', 'Pink Floyd', 'Radiohead', 'Bill Evans'];
+const HOT_QUERIES = ['City Pop', 'Miles Davis', 'Daft Punk', 'Ryuichi Sakamoto', 'Pink Floyd', 'Radiohead', 'Bill Evans', 'Nujabes'];
 
 const FINISH_OPTIONS: Array<{ value: VinylFinish; label: string; dot: string }> = [
-  { value: 'black-180g', label: '180g 经典黑胶', dot: '#1c1c20' },
-  { value: 'ruby-red', label: '宝石红彩胶', dot: '#9e1b2c' },
-  { value: 'cobalt-blue', label: '深海钴蓝', dot: '#1e50a2' },
-  { value: 'amber-gold', label: '琥珀金彩胶', dot: '#c97b1e' },
-  { value: 'mint-cream', label: '薄荷奶白', dot: '#9fc5b2' },
-  { value: 'frosted-clear', label: '磨砂透明', dot: '#cbd7dc' },
+  { value: 'black-180g', label: '180g Classic Black', dot: '#1c1c20' },
+  { value: 'ruby-red', label: 'Translucent Ruby Red', dot: '#9e1b2c' },
+  { value: 'cobalt-blue', label: 'Deep Cobalt Blue', dot: '#1e50a2' },
+  { value: 'amber-gold', label: 'Amber Gold', dot: '#c97b1e' },
+  { value: 'mint-cream', label: 'Mint Cream', dot: '#9fc5b2' },
+  { value: 'frosted-clear', label: 'Frosted Clear', dot: '#cbd7dc' },
 ];
 
 export const SearchModal: React.FC<SearchModalProps> = ({
@@ -108,10 +108,10 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       setOnlineResults(results);
       setProviderLabel(label);
       if (results.length === 0) {
-        setOnlineError('未搜索到匹配的专辑封面，可以换个歌手或英文名试试，也可以切换“上传专辑”自定义添加。');
+        setOnlineError('No matching albums found. Try another artist or title, or use Upload Album to press a custom record.');
       }
     } catch {
-      setOnlineError('在线曲库搜索暂时不可达（可能处于离线状态），请检查网络或使用本地上传。');
+      setOnlineError('Online catalog search is currently unreachable. Check your network or upload an album locally.');
     } finally {
       setOnlineLoading(false);
     }
@@ -143,7 +143,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         tracks,
         audioUrl: item.previewUrl || tracks.find((t) => t.previewUrl)?.previewUrl,
         source: 'online',
-        notes: '从网页在线搜索并自动压制上架至 3D 唱片架。',
+        notes: 'Fetched from online catalog and pressed onto the 3D vinyl shelf.',
         createdAt: Date.now(),
       };
       onAddOnlineAlbum(newAlbum);
@@ -166,7 +166,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               onClick={() => setTab('shelf')}
             >
               <Library size={15} />
-              架上检索 ({shelfAlbums.length})
+              My Shelf ({shelfAlbums.length})
             </button>
             <button
               type="button"
@@ -174,10 +174,10 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               onClick={() => setTab('online')}
             >
               <Globe size={15} />
-              在线搜专辑封面上架
+              Online Catalog Search
             </button>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭搜索">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close search">
             <X size={18} />
           </button>
         </div>
@@ -191,19 +191,19 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               tab === 'shelf'
-                ? '搜索架上的专辑名、歌手、曲风、年份或曲目名称...'
-                : '直接输入专辑名或歌手搜索（如：Abbey Road / 周杰伦 / City Pop）...'
+                ? 'Search shelf by album title, artist, genre, year, or track...'
+                : 'Search global catalog (e.g. Abbey Road, Daft Punk, City Pop)...'
             }
           />
           {query && (
             <button type="button" className="clear-input-btn" onClick={() => setQuery('')}>
-              清空
+              Clear
             </button>
           )}
           {tab === 'online' && (
             <button type="submit" className="btn-primary" disabled={onlineLoading || !query.trim()}>
               {onlineLoading ? <Loader2 size={15} className="spin" /> : <Search size={15} />}
-              搜索曲库
+              Search
             </button>
           )}
         </form>
@@ -218,15 +218,15 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                   className={`chip-btn ${selectedGenre === g ? 'active-chip' : ''}`}
                   onClick={() => setSelectedGenre(g)}
                 >
-                  {g === 'ALL' ? '全部流派' : g}
+                  {g === 'ALL' ? 'All Genres' : g}
                 </button>
               ))}
             </div>
             <div className="search-meta-bar">
               <span>
                 {query.trim() || selectedGenre !== 'ALL'
-                  ? `架上匹配 ${shelfMatches.length} 张唱片（已在 3D 唱片架上高亮突出）`
-                  : '展示全部架上藏品 — 点击直接滑出黑胶并拉近镜头'}
+                  ? `Showing ${shelfMatches.length} matching records (highlighted on the 3D shelf)`
+                  : 'All records on your shelf — click any album to pull out and inspect in 3D'}
               </span>
             </div>
             <div className="shelf-search-grid">
@@ -254,7 +254,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     <button
                       type="button"
                       className="quick-play-card-btn"
-                      title="直接放到唱机播放"
+                      title="Play directly on turntable"
+                      aria-label={`Play ${album.title}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         onPlayShelfAlbum(album);
@@ -268,7 +269,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               ))}
               {shelfMatches.length === 0 && (
                 <div className="empty-state">
-                  <p>当前架上没有匹配“{query}”的专辑。</p>
+                  <p>No records matching "{query}" on your shelf.</p>
                   <button
                     type="button"
                     className="btn-primary"
@@ -277,7 +278,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       void runOnlineSearch(query);
                     }}
                   >
-                    <Globe size={15} /> 去在线唱片库搜索“{query}”
+                    <Globe size={15} /> Search online catalog for "{query}"
                   </button>
                 </div>
               )}
@@ -288,7 +289,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             <div className="online-toolbar">
               <div className="hot-chips">
                 <span className="muted-label">
-                  <Sparkles size={13} /> 热门检索:
+                  <Sparkles size={13} /> Popular:
                 </span>
                 {HOT_QUERIES.map((tag) => (
                   <button
@@ -306,11 +307,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               </div>
 
               <div className="pressing-picker">
-                <span className="muted-label">压制胶片材质:</span>
+                <span className="muted-label">Vinyl Pressing:</span>
                 <select
                   value={selectedFinish}
                   onChange={(e) => setSelectedFinish(e.target.value as VinylFinish)}
-                  aria-label="压制胶片材质"
+                  aria-label="Vinyl Pressing Finish"
                 >
                   {FINISH_OPTIONS.map((f) => (
                     <option key={f.value} value={f.value}>
@@ -323,7 +324,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
             {providerLabel && !onlineLoading && onlineResults.length > 0 && (
               <div className="search-meta-bar">
-                <span>数据源：{providerLabel} · 点击“上架到 3D 架”将自动拉取曲目与封面色板</span>
+                <span>Source: {providerLabel} · Click "Add to 3D Shelf" to fetch tracks and auto-extract sleeve palette</span>
               </div>
             )}
 
@@ -332,7 +333,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             {onlineLoading ? (
               <div className="loading-center">
                 <Loader2 size={28} className="spin" />
-                <span>正在检索全球唱片封面与曲目档案...</span>
+                <span>Searching global album artwork & tracklists...</span>
               </div>
             ) : (
               <div className="online-results-grid">
@@ -359,11 +360,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     >
                       {addingId === item.id ? (
                         <>
-                          <Loader2 size={14} className="spin" /> 压制上架中...
+                          <Loader2 size={14} className="spin" /> Pressing...
                         </>
                       ) : (
                         <>
-                          <Plus size={14} /> 上架到 3D 唱片架
+                          <Plus size={14} /> Add to 3D Shelf
                         </>
                       )}
                     </button>
@@ -372,7 +373,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                 {!onlineLoading && onlineResults.length === 0 && !onlineError && (
                   <div className="empty-state">
                     <Disc3 size={36} className="muted-icon" />
-                    <p>输入任意专辑名称、艺术家或点击上方热门标签，即可直接搜索高分辨率封面并制作成 3D 黑胶唱片。</p>
+                    <p>Search any album or artist above, or click a curated tag to fetch high-resolution covers and press them onto your 3D vinyl shelf.</p>
                   </div>
                 )}
               </div>
