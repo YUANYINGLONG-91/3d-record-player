@@ -156,6 +156,7 @@ function createMainWindow() {
     frame: false,
     backgroundColor: '#0e0c0a',
     title: 'AURALIS — 3D Record Player',
+    icon: path.join(APP_ROOT, 'build', 'icon.ico'),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

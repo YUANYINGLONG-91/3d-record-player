@@ -116,7 +116,14 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
 
       <div className="now-playing-text">
         <div className="np-title" title={track?.title || album.title}>
-          {track?.title || album.title}
+          <span className="np-title-label">{track?.title || album.title}</span>
+          {isPlaying && (
+            <span className="eq-bars" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
         </div>
         <div className="np-sub" title={statusNotice || `${displayArtist} · ${album.title}`}>
           {displayArtist} · {album.title}
@@ -147,7 +154,7 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
 
         <button
           type="button"
-          className="play-circle-btn"
+          className={`play-circle-btn ${isPlaying ? 'playing' : ''}`}
           onClick={onTogglePlay}
           aria-label={isPlaying ? 'Pause' : 'Play'}
           disabled={loading}

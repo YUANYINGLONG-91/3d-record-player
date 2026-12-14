@@ -235,6 +235,27 @@ export class TurntableModel {
     btn45.position.set(-0.385, 0.128, 0.42);
     this.root.add(btn45);
 
+    // Machined brass 45 RPM spindle adapter puck resting neatly in rear-left plinth pocket
+    const adapterRing = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.046, 0.016, 32), this.brassMat);
+    adapterRing.position.set(-0.56, 0.132, -0.39);
+    adapterRing.castShadow = true;
+    this.root.add(adapterRing);
+    const adapterHole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.012, 0.017, 20),
+      this.darkAnodizedMat
+    );
+    adapterHole.position.set(-0.56, 0.1325, -0.39);
+    this.root.add(adapterHole);
+
+    // Twin brushed-brass rear dust-cover hinge mounts
+    const hingeGeo = new RoundedBoxGeometry(0.068, 0.028, 0.036, 2, 0.004);
+    for (const hx of [-0.46, 0.46]) {
+      const hinge = new THREE.Mesh(hingeGeo, this.brassMat);
+      hinge.position.set(hx, 0.134, -0.5);
+      hinge.castShadow = true;
+      this.root.add(hinge);
+    }
+
     // Precision Pitch Control Fader (front-right deck)
     const pitchPlate = new THREE.Mesh(new RoundedBoxGeometry(0.072, 0.006, 0.27, 2, 0.002), this.metalMat);
     pitchPlate.position.set(0.565, 0.128, 0.27);

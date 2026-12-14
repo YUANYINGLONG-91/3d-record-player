@@ -115,6 +115,95 @@ function createPlaqueTexture(label: string): THREE.CanvasTexture {
   return tex;
 }
 
+function createWovenRugTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+
+  // Rich charcoal-espresso woven wool base
+  ctx.fillStyle = '#1e1915';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Fine herringbone bouclé textile weave
+  for (let y = 0; y < 512; y += 6) {
+    for (let x = 0; x < 512; x += 12) {
+      const alt = ((x / 12 + y / 6) % 2 === 0);
+      ctx.fillStyle = alt ? 'rgba(255, 232, 200, 0.055)' : 'rgba(0, 0, 0, 0.14)';
+      ctx.fillRect(x, y, 8, 3);
+      ctx.fillStyle = alt ? 'rgba(218, 165, 92, 0.04)' : 'rgba(255, 255, 255, 0.02)';
+      ctx.fillRect(x + 4, y + 3, 6, 2);
+    }
+  }
+
+  // Architectural warm brass & cream double inset border
+  ctx.strokeStyle = 'rgba(214, 168, 92, 0.42)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(20, 20, 472, 472);
+  ctx.strokeStyle = 'rgba(244, 232, 210, 0.22)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(32, 32, 448, 448);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function createFloorPlankTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = '#181411';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const plankH = 64;
+  for (let row = 0; row < 8; row++) {
+    const y = row * plankH;
+    const shade = 20 + ((row * 13) % 9);
+    ctx.fillStyle = `rgb(${shade + 5}, ${shade}, ${shade - 3})`;
+    ctx.fillRect(0, y, 512, plankH - 2);
+
+    // Subtle longitudinal grain
+    for (let g = 0; g < 18; g++) {
+      ctx.fillStyle = g % 2 === 0 ? 'rgba(255,220,180,0.025)' : 'rgba(0,0,0,0.08)';
+      ctx.fillRect(0, y + ((g * 3.5) % (plankH - 3)), 512, 1.5);
+    }
+
+    // Plank seam
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(0, y + plankH - 2, 512, 2);
+    const jointX = ((row * 197 + 90) % 440) + 36;
+    ctx.fillRect(jointX, y, 2, plankH);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 5);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function createDustMoteTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(255, 228, 175, 0.95)');
+  grad.addColorStop(0.45, 'rgba(240, 185, 100, 0.35)');
+  grad.addColorStop(1, 'rgba(240, 185, 100, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export class ShelfEnvironmentBuilder {
   public readonly root = new THREE.Group();
   public readonly shelfGroup = new THREE.Group();
@@ -134,6 +223,8 @@ export class ShelfEnvironmentBuilder {
   private tubeLight: THREE.PointLight | null = null;
   private vuNeedles: THREE.Mesh[] = [];
   private wooferCones: THREE.Mesh[] = [];
+  private dustPoints: THREE.Points | null = null;
+  private dustBaseY: Float32Array | null = null;
 
   constructor(theme: ShelfMaterialTheme) {
     this.root.name = 'listening-room-environment';
@@ -199,9 +290,10 @@ export class ShelfEnvironmentBuilder {
     });
 
     this.floorMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#151210'),
-      roughness: 0.52,
-      metalness: 0.12,
+      color: new THREE.Color('#2a231e'),
+      map: createFloorPlankTexture(),
+      roughness: 0.48,
+      metalness: 0.1,
     });
 
     this.wallSlatMat = new THREE.MeshStandardMaterial({
@@ -215,20 +307,34 @@ export class ShelfEnvironmentBuilder {
     this.buildWallGalleryLedge();
     this.buildTubeAmplifier(0.78, SHELF_METRICS.credenzaTopY, 0.06);
     this.buildHeadphoneStand(2.16, SHELF_METRICS.credenzaTopY, 0.08);
+    this.buildVinylBrush(-1.04, SHELF_METRICS.credenzaTopY, 0.4);
     this.buildMonitorSpeaker(-3.52, -0.02, 0.18);
     this.buildMonitorSpeaker(3.52, -0.02, -0.18);
+    this.buildSpeakerCables();
+    this.buildAmbientDustMotes();
 
     this.root.add(this.shelfGroup);
     this.applyTheme(theme);
   }
 
   private buildArchitectureRoom(): void {
-    // Architectural dark studio floor with baseboard molding
+    // Architectural dark oak plank studio floor with woven acoustic listening-room rug
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(38, 30), this.floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0;
     floor.receiveShadow = true;
     this.root.add(floor);
+
+    // Woven bouclé acoustic area rug framing credenza & studio monitors
+    const rugMat = new THREE.MeshStandardMaterial({
+      map: createWovenRugTexture(),
+      roughness: 0.94,
+      metalness: 0.0,
+    });
+    const rug = new THREE.Mesh(new RoundedBoxGeometry(8.5, 0.016, 3.15, 2, 0.006), rugMat);
+    rug.position.set(0, 0.008, 0.42);
+    rug.receiveShadow = true;
+    this.root.add(rug);
 
     const backWall = new THREE.Mesh(
       new THREE.PlaneGeometry(38, 18),
@@ -422,8 +528,8 @@ export class ShelfEnvironmentBuilder {
 
       // Pair of diffused gallery wash lights positioned cleanly forward to illuminate covers evenly without specular hotspots
       for (const lx of [-1.52, 1.52]) {
-        const light = new THREE.PointLight('#ffd6a6', 1.18, 6.2, 1.18);
-        light.position.set(lx, ly - 0.14, 1.12);
+        const light = new THREE.PointLight('#ffd6a6', 1.04, 6.4, 1.15);
+        light.position.set(lx, ly - 0.06, 1.24);
         this.shelfGroup.add(light);
         this.shelfLights.push(light);
       }
@@ -597,7 +703,7 @@ export class ShelfEnvironmentBuilder {
       amp.add(sk);
     }
 
-    // Power jewel LED
+    // Power jewel LED + chrome vintage toggle switch
     const pwrLed = new THREE.Mesh(
       new THREE.SphereGeometry(0.008, 12, 12),
       new THREE.MeshStandardMaterial({ color: '#4ade80', emissive: '#22c55e', emissiveIntensity: 2.2 })
@@ -605,24 +711,48 @@ export class ShelfEnvironmentBuilder {
     pwrLed.position.set(-0.41, 0.058, 0.353);
     amp.add(pwrLed);
 
-    // 4 Glowing Vacuum Tubes atop chassis + heavy rear output transformers
+    const toggleBase = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.012, 14), this.brushedAlumMat);
+    toggleBase.rotation.x = Math.PI / 2;
+    toggleBase.position.set(-0.355, 0.058, 0.352);
+    amp.add(toggleBase);
+    const toggleBat = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.028, 10), this.brushedAlumMat);
+    toggleBat.rotation.x = Math.PI / 2 - 0.32;
+    toggleBat.position.set(-0.355, 0.062, 0.365);
+    amp.add(toggleBat);
+
+    // 4 Glowing Vacuum Tubes atop chassis (with internal copper anode cages, getter caps & tungsten heaters)
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: '#fff6e8',
       roughness: 0.08,
-      metalness: 0.05,
+      metalness: 0.06,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.32,
       transmission: 0.65,
       clearcoat: 1,
     });
+    const anodeMat = new THREE.MeshStandardMaterial({
+      color: '#6b4934',
+      metalness: 0.78,
+      roughness: 0.38,
+    });
+    const getterMat = new THREE.MeshStandardMaterial({
+      color: '#a8b2bd',
+      metalness: 0.94,
+      roughness: 0.14,
+    });
     const socketGeo = new THREE.CylinderGeometry(0.032, 0.036, 0.022, 20);
     const tubeGlassGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.125, 24);
-    const filamentGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.075, 12);
+    const anodeGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.068, 12, 1, true);
+    const filamentGeo = new THREE.CylinderGeometry(0.0065, 0.0065, 0.088, 12);
 
     for (const tx of [-0.27, -0.09, 0.09, 0.27]) {
       const sock = new THREE.Mesh(socketGeo, this.metalAccentMat);
       sock.position.set(tx, 0.23, 0.08);
       amp.add(sock);
+
+      const anode = new THREE.Mesh(anodeGeo, anodeMat);
+      anode.position.set(tx, 0.286, 0.08);
+      amp.add(anode);
 
       const fil = new THREE.Mesh(filamentGeo, this.tubeGlowMat);
       fil.position.set(tx, 0.285, 0.08);
@@ -635,6 +765,13 @@ export class ShelfEnvironmentBuilder {
       const dome = new THREE.Mesh(new THREE.SphereGeometry(0.024, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), glassMat);
       dome.position.set(tx, 0.357, 0.08);
       amp.add(dome);
+
+      const getterCap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.023, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.28),
+        getterMat
+      );
+      getterCap.position.set(tx, 0.359, 0.08);
+      amp.add(getterCap);
     }
 
     // Rear power transformer blocks
@@ -848,18 +985,117 @@ export class ShelfEnvironmentBuilder {
     frontLip.position.set(0, 0.032, 0.076);
     group.add(frontLip);
 
+    const npPlaque = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.026, 0.006),
+      new THREE.MeshStandardMaterial({
+        map: createPlaqueTexture('NOW PLAYING'),
+        metalness: 0.78,
+        roughness: 0.24,
+      })
+    );
+    npPlaque.position.set(0, 0.032, 0.086);
+    group.add(npPlaque);
+
     this.shelfGroup.add(group);
+  }
+
+  private buildVinylBrush(x: number, baseY: number, z: number): void {
+    // Tactile walnut & velvet anti-static vinyl cleaning brush beside turntable
+    const brush = new THREE.Group();
+    brush.position.set(x, baseY, z);
+    brush.rotation.y = 0.28;
+
+    const handle = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.042, 0.068, 3, 0.012), this.woodMat);
+    handle.position.y = 0.032;
+    handle.castShadow = true;
+    brush.add(handle);
+
+    const brassBand = new THREE.Mesh(new RoundedBoxGeometry(0.224, 0.008, 0.071, 2, 0.002), this.metalAccentMat);
+    brassBand.position.y = 0.016;
+    brush.add(brassBand);
+
+    const velvetPad = new THREE.Mesh(
+      new RoundedBoxGeometry(0.214, 0.016, 0.062, 2, 0.006),
+      new THREE.MeshStandardMaterial({ color: '#1b1310', roughness: 0.98 })
+    );
+    velvetPad.position.y = 0.008;
+    brush.add(velvetPad);
+
+    this.shelfGroup.add(brush);
+  }
+
+  private buildSpeakerCables(): void {
+    // Braided cloth audiophile speaker cables routing cleanly behind credenza to left & right monitors
+    const cableMat = new THREE.MeshStandardMaterial({
+      color: '#463322',
+      roughness: 0.85,
+      metalness: 0.12,
+    });
+    const leftCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.55, 2.66, -0.32),
+      new THREE.Vector3(0.2, 2.55, -0.78),
+      new THREE.Vector3(-1.4, 1.35, -0.84),
+      new THREE.Vector3(-2.9, 0.25, -0.64),
+      new THREE.Vector3(-3.45, 1.5, -0.36),
+    ]);
+    const rightCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(1.0, 2.66, -0.32),
+      new THREE.Vector3(1.85, 2.52, -0.78),
+      new THREE.Vector3(2.85, 1.25, -0.76),
+      new THREE.Vector3(3.18, 0.28, -0.58),
+      new THREE.Vector3(3.45, 1.5, -0.36),
+    ]);
+
+    for (const curve of [leftCurve, rightCurve]) {
+      const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.011, 8, false), cableMat);
+      this.root.add(mesh);
+    }
+  }
+
+  private buildAmbientDustMotes(): void {
+    // Subtle slow-drifting golden bokeh motes in the upper spotlight beams
+    const count = 56;
+    const positions = new Float32Array(count * 3);
+    const baseY = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      const seed = (i + 1) * 1.6180339;
+      positions[i * 3] = ((Math.sin(seed * 19.3) * 0.5) * 6.8);
+      const y = 1.4 + (Math.abs(Math.sin(seed * 7.13)) * 3.15);
+      positions[i * 3 + 1] = y;
+      baseY[i] = y;
+      positions[i * 3 + 2] = -0.8 + (Math.cos(seed * 13.7) * 0.5 + 0.5) * 2.2;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      map: createDustMoteTexture(),
+      size: 0.042,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.dustPoints = new THREE.Points(geo, mat);
+    this.dustBaseY = baseY;
+    this.root.add(this.dustPoints);
   }
 
   public setAudioEnergy(energy: number): void {
     const e = Math.max(0, Math.min(1, energy));
     this.ledStripMat.emissiveIntensity = 2.0 + e * 1.15;
     for (const light of this.shelfLights) {
-      light.intensity = 1.18 + e * 0.55;
+      light.intensity = 1.04 + e * 0.5;
     }
 
     // Animate dual analog VU needles (-0.68..+0.68 rad) & subtle woofer excursion
     const now = performance.now() * 0.001;
+    if (this.dustPoints && this.dustBaseY) {
+      const posAttr = this.dustPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < this.dustBaseY.length; i++) {
+        posAttr.setY(i, this.dustBaseY[i] + Math.sin(now * 0.45 + i * 0.85) * 0.06);
+      }
+      posAttr.needsUpdate = true;
+    }
     this.vuNeedles.forEach((needle, idx) => {
       const stereoVar = idx === 0 ? Math.sin(now * 7.3) * 0.08 : Math.cos(now * 6.7) * 0.08;
       const targetAngle = 0.68 - Math.min(1.22, (e + (e > 0.02 ? stereoVar : 0)) * 1.18);

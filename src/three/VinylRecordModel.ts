@@ -354,24 +354,24 @@ export class VinylRecordAssembly {
 
     this.frontMat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(album.palette.primary),
-      roughness: 0.68,
+      roughness: 0.72,
       roughnessMap: paperMaps.roughnessMap,
       bumpMap: paperMaps.bumpMap,
       bumpScale: 0.0024,
-      metalness: 0.02,
+      metalness: 0.015,
       clearcoat: 0,
-      clearcoatRoughness: 0.25,
+      clearcoatRoughness: 0.68,
     });
 
     this.backMat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(album.palette.secondary),
-      roughness: 0.7,
+      roughness: 0.74,
       roughnessMap: paperMaps.roughnessMap,
       bumpMap: paperMaps.bumpMap,
       bumpScale: 0.0024,
-      metalness: 0.02,
+      metalness: 0.015,
       clearcoat: 0,
-      clearcoatRoughness: 0.25,
+      clearcoatRoughness: 0.68,
     });
 
     this.spineMat = new THREE.MeshStandardMaterial({
@@ -523,8 +523,9 @@ export class VinylRecordAssembly {
     this.textures = bundle;
     this.frontMat.map = bundle.frontTexture;
     this.frontMat.color.set('#ffffff');
-    this.frontMat.roughness = bundle.jacketRoughness;
-    this.frontMat.clearcoat = bundle.jacketClearcoat;
+    this.frontMat.roughness = Math.max(0.6, bundle.jacketRoughness);
+    this.frontMat.clearcoat = Math.min(0.12, bundle.jacketClearcoat);
+    this.frontMat.clearcoatRoughness = 0.68;
     this.frontMat.needsUpdate = true;
 
     this.backMat.map = bundle.backTexture;

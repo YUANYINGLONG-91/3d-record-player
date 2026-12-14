@@ -568,7 +568,14 @@ export function App() {
       <header className={`top-hud ${isDesktop ? 'below-titlebar' : ''}`}>
         <div className="hud-group brand-pill">
           <div className="brand-title">
-            <span className="brand-dot" />
+            <span className={`brand-vinyl-mark ${playback.isPlaying ? 'spinning' : ''}`} aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18">
+                <circle cx="12" cy="12" r="11" fill="#14110f" stroke="#e4a948" strokeWidth="1.4" />
+                <circle cx="12" cy="12" r="8" fill="none" stroke="#ffffff" strokeOpacity="0.24" strokeWidth="0.7" />
+                <circle cx="12" cy="12" r="4.2" fill="#e4a948" />
+                <circle cx="12" cy="12" r="1.4" fill="#14110f" />
+              </svg>
+            </span>
             <span>AURALIS 3D</span>
           </div>
           <span className="count-badge">{albums.length} LPs</span>
@@ -698,10 +705,14 @@ export function App() {
       {hoveredAlbum && hoveredAlbum.album.id !== selectedAlbum?.id && (
         <div className="hover-tooltip" style={{ left: `${tooltipX}px`, top: `${tooltipY}px` }}>
           <img src={hoveredAlbum.album.coverUrl} alt={hoveredAlbum.album.title} />
-          <div>
+          <div className="hover-tooltip-body">
             <div className="hover-tooltip-title">{hoveredAlbum.album.title}</div>
             <div className="hover-tooltip-sub">
               {hoveredAlbum.album.artist} · {hoveredAlbum.album.year}
+            </div>
+            <div className="hover-tooltip-meta">
+              <span className="hover-genre-pill">{hoveredAlbum.album.genre}</span>
+              <span>{hoveredAlbum.album.tracks.length} tracks</span>
             </div>
             <div className="hover-tooltip-hint">{t('hoverHint')}</div>
           </div>
