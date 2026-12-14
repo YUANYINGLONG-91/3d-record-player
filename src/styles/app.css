@@ -72,8 +72,8 @@ body,
 .hud-group {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: 6px;
+  padding: 5px 8px;
   border-radius: 999px;
   background: var(--glass-bg);
   border: 1px solid var(--border-subtle);
@@ -163,7 +163,7 @@ body,
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 500;
-  padding: 6px 11px;
+  padding: 5px 9px;
   border-radius: 999px;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -1838,4 +1838,322 @@ input[type='range'] {
   color: var(--accent-bright);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* =====================================================================
+ * v2.0 — Prominent Online-First Search, Multi-Platform Hub & Desktop App
+ * ===================================================================== */
+
+.desktop-titlebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 32px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 14px;
+  background: rgba(12, 10, 9, 0.92);
+  border-bottom: 1px solid rgba(245, 219, 178, 0.1);
+  backdrop-filter: blur(14px);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.desktop-drag-zone {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: rgba(244, 239, 230, 0.65);
+}
+
+.desktop-win-controls {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  -webkit-app-region: no-drag;
+}
+
+.desktop-win-controls button {
+  width: 44px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: rgba(244, 239, 230, 0.72);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.desktop-win-controls button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.desktop-win-controls button.win-close:hover {
+  background: #e11d48;
+  color: #fff;
+}
+
+.top-hud.below-titlebar {
+  top: 44px;
+}
+
+.desktop-app .inspector-drawer {
+  top: 108px;
+}
+
+/* Prominent Center-Stage Online Search Pill */
+.search-centerpiece {
+  padding: 5px 8px;
+  border-color: rgba(224, 159, 62, 0.34);
+  background: rgba(24, 19, 15, 0.84);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), 0 0 28px rgba(224, 159, 62, 0.12);
+}
+
+.hero-search-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 215px;
+  padding: 5px 7px 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 193, 102, 0.48);
+  background: linear-gradient(135deg, rgba(224, 159, 62, 0.16), rgba(255, 255, 255, 0.05));
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.14);
+}
+
+.hero-search-trigger:hover {
+  border-color: var(--accent-bright);
+  background: linear-gradient(135deg, rgba(224, 159, 62, 0.26), rgba(255, 255, 255, 0.08));
+  box-shadow: 0 0 22px rgba(224, 159, 62, 0.26);
+  transform: translateY(-1px);
+}
+
+.hero-search-icon {
+  color: var(--accent-bright);
+  flex-shrink: 0;
+}
+
+.hero-search-trigger span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-search-trigger kbd {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-muted);
+}
+
+.hero-search-pill {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #e7a948, #cc7f23);
+  color: #14100c;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* Song Row with Direct Spin + Shelf Buttons */
+.ncm-song-row.static {
+  cursor: default;
+}
+
+.ncm-song-row.static:hover {
+  border-color: rgba(224, 159, 62, 0.45);
+  background: rgba(224, 159, 62, 0.08);
+}
+
+.track-dur {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+/* Multi-Platform Tabs & Indicators */
+.platform-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.platform-pill small {
+  font-size: 11px;
+  opacity: 0.8;
+  font-weight: 500;
+}
+
+.platform-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.platform-dot.ncm {
+  background: #ec4141;
+  box-shadow: 0 0 8px rgba(236, 65, 65, 0.6);
+}
+
+.platform-dot.qq {
+  background: #31c27c;
+  box-shadow: 0 0 8px rgba(49, 194, 124, 0.6);
+}
+
+.platform-dot.sp {
+  background: #1db954;
+  box-shadow: 0 0 8px rgba(29, 185, 84, 0.6);
+}
+
+.platform-dot.on {
+  background: #4ade80;
+  box-shadow: 0 0 10px #4ade80;
+}
+
+/* Desktop Upsell Card on Static Web Showcase */
+.desktop-upsell-card {
+  max-width: 520px;
+  margin: 36px auto;
+  padding: 32px 28px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(224, 159, 62, 0.1), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(224, 159, 62, 0.32);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.desktop-upsell-card h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.desktop-upsell-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+.desktop-upsell-card a.btn-primary {
+  text-decoration: none;
+  margin-top: 6px;
+}
+
+/* Spotify OAuth PKCE Card */
+.spotify-auth-card {
+  max-width: 540px;
+  margin: 22px auto;
+  padding: 26px;
+  border-radius: 16px;
+  background: rgba(29, 185, 84, 0.07);
+  border: 1px solid rgba(29, 185, 84, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.spotify-auth-card h3 {
+  margin: 0;
+  font-size: 17px;
+  color: #eafff1;
+}
+
+.accent-link {
+  color: var(--accent-bright);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.accent-link:hover {
+  text-decoration: underline;
+}
+
+.redirect-uri-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.redirect-uri-row code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #86efac;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field.full-width {
+  width: 100%;
+}
+
+.btn-spotify {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #1ed760, #169c46);
+  color: #07190d;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.16s ease, transform 0.16s ease;
+}
+
+.btn-spotify:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.btn-spotify:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Additional Stream Source Badges in TurntableBar */
+.synth-pill.src-qqmusic {
+  background: rgba(49, 194, 124, 0.22);
+  color: #6ee7b7;
+}
+
+.synth-pill.src-spotify {
+  background: rgba(29, 185, 84, 0.22);
+  color: #86efac;
+}
+
+.muted-icon {
+  color: var(--text-muted);
+  opacity: 0.5;
 }

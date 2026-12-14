@@ -1,23 +1,27 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Camera,
-  Cloud,
   Disc3,
-  Globe,
   Grid2x2,
   Languages,
   Layers,
+  Minus,
+  Radio,
   RotateCcw,
   Search,
   Sparkles,
+  Square,
   Upload,
+  X,
 } from 'lucide-react';
 import type {
   AlbumRecord,
   NeteaseUserProfile,
   PlaybackMode,
+  QQUserProfile,
   ShelfLayoutMode,
   ShelfMaterialTheme,
+  SpotifyUserProfile,
 } from './types/album';
 import { CURATED_ALBUMS } from './data/curatedAlbums';
 import { VinylShelfEngine, type RenderQualityMode } from './three/VinylShelfEngine';
@@ -31,12 +35,14 @@ import {
 } from './storage/albumStorage';
 import { extractPaletteFromImage, loadSafeImage } from './three/ProceduralTextures';
 import { fetchNeteaseProfile } from './services/neteaseService';
+import { fetchQqProfile } from './services/qqMusicService';
+import { fetchSpotifyProfile, handleSpotifyWebCallbackIfPresent } from './services/spotifyService';
 import { useI18n } from './i18n/I18nContext';
 import { SearchModal } from './components/SearchModal';
 import { UploadAlbumModal } from './components/UploadAlbumModal';
 import { AlbumInspectorDrawer } from './components/AlbumInspectorDrawer';
 import { TurntableBar } from './components/TurntableBar';
-import { NeteaseModal } from './components/NeteaseModal';
+import { MusicAccountsModal } from './components/MusicAccountsModal';
 import { LyricsOverlay } from './components/LyricsOverlay';
 
 const PLAYBACK_MODES: PlaybackMode[] = ['sequential', 'repeat-all', 'repeat-one', 'shuffle'];
@@ -65,11 +71,17 @@ export function App() {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isInspectSpinning, setIsInspectSpinning] = useState(false);
 
+  // Modals
   const [searchOpen, setSearchOpen] = useState(false);
-  const [searchTab, setSearchTab] = useState<'shelf' | 'online'>('shelf');
+  const [searchTab, setSearchTab] = useState<'online' | 'shelf'>('online');
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [neteaseOpen, setNeteaseOpen] = useState(false);
+  const [accountsOpen, setAccountsOpen] = useState(false);
+
+  // Connected music accounts
   const [neteaseProfile, setNeteaseProfile] = useState<NeteaseUserProfile | null>(null);
+  const [qqProfile, setQqProfile] = useState<QQUserProfile | null>(null);
+  const [spotifyProfile, setSpotifyProfile] = useState<SpotifyUserProfile | null>(null);
+
   const [editingAlbum, setEditingAlbum] = useState<AlbumRecord | null>(null);
   const [droppedFileAlbum, setDroppedFileAlbum] = useState<AlbumRecord | null>(null);
   const [isViewportDragging, setIsViewportDragging] = useState(false);
@@ -91,6 +103,9 @@ export function App() {
   });
   const [volume, setVolume] = useState(0.75);
   const [crackleEnabled, setCrackleEnabled] = useState(true);
+
+  const isDesktop = Boolean(typeof window !== 'undefined' && window.auralisDesktop?.isDesktop);
+  const connectedCount = [neteaseProfile, qqProfile, spotifyProfile].filter(Boolean).length;
 
   const playAlbumRef = useRef<(album: AlbumRecord, trackIdx?: number) => void>(() => {});
   const toggleTurntableRef = useRef<() => void>(() => {});
@@ -147,11 +162,8 @@ export function App() {
       const engine = new VinylShelfEngine(viewportRef.current, {
         onHoverAlbum: (album, pos) => {
           if (!active) return;
-          if (album && pos) {
-            setHoveredAlbum({ album, x: pos.x, y: pos.y });
-          } else {
-            setHoveredAlbum(null);
-          }
+          if (album && pos) setHoveredAlbum({ album, x: pos.x, y: pos.y });
+          else setHoveredAlbum(null);
         },
         onSelectAlbum: (album) => {
           if (!active) return;
@@ -176,19 +188,27 @@ export function App() {
       engineRef.current = engine;
     }
 
-    void Promise.all([loadStoredAlbums(), loadPreferences(), fetchNeteaseProfile()]).then(
-      ([storedAlbums, prefs, ncmProf]) => {
-        if (!active) return;
-        setAlbums(storedAlbums);
-        setTheme(prefs.theme);
-        setLayoutMode(prefs.layoutMode);
-        setNeteaseProfile(ncmProf);
-        engineRef.current?.setTheme(prefs.theme);
-        engineRef.current?.setLayoutMode(prefs.layoutMode);
-        engineRef.current?.setAlbums(storedAlbums);
-        setLoaded(true);
-      }
-    );
+    void (async () => {
+      await handleSpotifyWebCallbackIfPresent();
+      const [storedAlbums, prefs, ncmProf, qqProf, spProf] = await Promise.all([
+        loadStoredAlbums(),
+        loadPreferences(),
+        fetchNeteaseProfile(),
+        fetchQqProfile(),
+        fetchSpotifyProfile(),
+      ]);
+      if (!active) return;
+      setAlbums(storedAlbums);
+      setTheme(prefs.theme);
+      setLayoutMode(prefs.layoutMode);
+      setNeteaseProfile(ncmProf);
+      setQqProfile(qqProf);
+      setSpotifyProfile(spProf);
+      engineRef.current?.setTheme(prefs.theme);
+      engineRef.current?.setLayoutMode(prefs.layoutMode);
+      engineRef.current?.setAlbums(storedAlbums);
+      setLoaded(true);
+    })();
 
     return () => {
       active = false;
@@ -227,19 +247,19 @@ export function App() {
         if (e.key === 'Escape') {
           setSearchOpen(false);
           setUploadOpen(false);
-          setNeteaseOpen(false);
+          setAccountsOpen(false);
         }
         return;
       }
 
       if (e.key === '/') {
         e.preventDefault();
-        setSearchTab('shelf');
+        setSearchTab('online');
         setSearchOpen(true);
       } else if (e.key === 'Escape') {
         if (searchOpen) setSearchOpen(false);
         else if (uploadOpen) setUploadOpen(false);
-        else if (neteaseOpen) setNeteaseOpen(false);
+        else if (accountsOpen) setAccountsOpen(false);
         else if (selectedAlbum) engineRef.current?.selectAlbum(null);
       } else if (e.key === ' ' && playingAlbum) {
         e.preventDefault();
@@ -255,7 +275,7 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, uploadOpen, neteaseOpen, selectedAlbum, playingAlbum, albums]);
+  }, [searchOpen, uploadOpen, accountsOpen, selectedAlbum, playingAlbum, albums]);
 
   const handleChangeTheme = (nextTheme: ShelfMaterialTheme) => {
     setTheme(nextTheme);
@@ -272,9 +292,7 @@ export function App() {
   const handleSaveAlbum = (record: AlbumRecord) => {
     setAlbums((prev) => {
       const exists = prev.some((a) => a.id === record.id);
-      if (exists) {
-        return prev.map((a) => (a.id === record.id ? record : a));
-      }
+      if (exists) return prev.map((a) => (a.id === record.id ? record : a));
       return [record, ...prev];
     });
     setTimeout(() => {
@@ -282,7 +300,13 @@ export function App() {
     }, 80);
   };
 
-  const handleAddNeteaseAlbums = (incoming: AlbumRecord[], playFirst = false, focusSongId?: number) => {
+  const handleAddAlbums = (
+    incoming: AlbumRecord[],
+    playFirst = false,
+    focusTrackTitle?: string,
+    focusNeteaseId?: number,
+    focusQqMid?: string
+  ) => {
     if (incoming.length === 0) return;
     setAlbums((prev) => {
       const incomingIds = new Set(incoming.map((a) => a.id));
@@ -293,7 +317,18 @@ export function App() {
     setTimeout(() => {
       engineRef.current?.selectAlbum(first.id);
       if (playFirst) {
-        const tIdx = focusSongId ? Math.max(0, first.tracks.findIndex((tr) => tr.neteaseId === focusSongId)) : 0;
+        let tIdx = 0;
+        if (focusNeteaseId) {
+          const found = first.tracks.findIndex((tr) => tr.neteaseId === focusNeteaseId);
+          if (found >= 0) tIdx = found;
+        } else if (focusQqMid) {
+          const found = first.tracks.findIndex((tr) => tr.qqSongMid === focusQqMid);
+          if (found >= 0) tIdx = found;
+        } else if (focusTrackTitle) {
+          const low = focusTrackTitle.toLowerCase();
+          const found = first.tracks.findIndex((tr) => tr.title.toLowerCase().includes(low));
+          if (found >= 0) tIdx = found;
+        }
         handlePlayAlbum(first, tIdx);
       }
     }, 90);
@@ -358,7 +393,7 @@ export function App() {
 
   return (
     <div
-      className="studio-shell"
+      className={`studio-shell ${isDesktop ? 'desktop-app' : ''}`}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault();
@@ -370,11 +405,34 @@ export function App() {
       }}
       onDrop={(e) => void handleViewportDrop(e)}
     >
+      {/* Desktop frameless drag strip */}
+      {isDesktop && (
+        <div className="desktop-titlebar">
+          <div className="desktop-drag-zone">AURALIS · 3D RECORD PLAYER</div>
+          <div className="desktop-win-controls">
+            <button type="button" onClick={() => window.auralisDesktop?.windowMinimize()} aria-label="Minimize">
+              <Minus size={13} />
+            </button>
+            <button type="button" onClick={() => window.auralisDesktop?.windowMaximize()} aria-label="Maximize">
+              <Square size={11} />
+            </button>
+            <button
+              type="button"
+              className="win-close"
+              onClick={() => window.auralisDesktop?.windowClose()}
+              aria-label="Close"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 3D WebGL Viewport */}
       <div ref={viewportRef} className="canvas-viewport" />
 
       {/* Top Floating HUD */}
-      <header className="top-hud">
+      <header className={`top-hud ${isDesktop ? 'below-titlebar' : ''}`}>
         <div className="hud-group brand-pill">
           <div className="brand-title">
             <span className="brand-dot" />
@@ -383,40 +441,34 @@ export function App() {
           <span className="count-badge">{albums.length} LPs</span>
         </div>
 
-        <div className="hud-group">
+        {/* Prominent Center-Stage Online Search Pill */}
+        <div className="hud-group search-centerpiece">
           <button
             type="button"
-            className="quick-search-trigger"
-            onClick={() => {
-              setSearchTab('shelf');
-              setSearchOpen(true);
-            }}
-          >
-            <Search size={14} />
-            <span>{t('searchPlaceholderShort')}</span>
-            <kbd>/</kbd>
-          </button>
-
-          <button
-            type="button"
-            className={`btn-netease small ${neteaseProfile ? 'connected' : ''}`}
-            onClick={() => setNeteaseOpen(true)}
-          >
-            <Cloud size={14} />
-            <span>{neteaseProfile ? neteaseProfile.nickname : t('neteaseMusic')}</span>
-            {neteaseProfile && <span className="online-dot" />}
-          </button>
-
-          <button
-            type="button"
-            className="btn-secondary small"
+            className="hero-search-trigger"
             onClick={() => {
               setSearchTab('online');
               setSearchOpen(true);
             }}
           >
-            <Globe size={14} />
-            {t('onlineCatalog')}
+            <Search size={16} className="hero-search-icon" />
+            <span>{t('searchPlaceholderShort')}</span>
+            <kbd>/</kbd>
+            <em className="hero-search-pill">{t('search')}</em>
+          </button>
+
+          <button
+            type="button"
+            className={`btn-netease small ${connectedCount > 0 ? 'connected' : ''}`}
+            onClick={() => setAccountsOpen(true)}
+          >
+            <Radio size={14} />
+            <span>
+              {connectedCount > 0
+                ? `${t('musicAccounts')} (${connectedCount})`
+                : t('musicAccounts')}
+            </span>
+            {connectedCount > 0 && <span className="online-dot" />}
           </button>
 
           <button
@@ -632,20 +684,25 @@ export function App() {
         </button>
       </div>
 
-      {/* NetEase Cloud Music Studio Modal */}
-      <NeteaseModal
-        isOpen={neteaseOpen}
-        userProfile={neteaseProfile}
-        onProfileChange={setNeteaseProfile}
-        onAddAlbums={handleAddNeteaseAlbums}
-        onClose={() => setNeteaseOpen(false)}
+      {/* Multi-Platform Music Accounts Hub (NetEase + QQ Music + Spotify) */}
+      <MusicAccountsModal
+        isOpen={accountsOpen}
+        neteaseProfile={neteaseProfile}
+        qqProfile={qqProfile}
+        spotifyProfile={spotifyProfile}
+        onNeteaseProfileChange={setNeteaseProfile}
+        onQqProfileChange={setQqProfile}
+        onSpotifyProfileChange={setSpotifyProfile}
+        onAddAlbums={(list, playFirst) => handleAddAlbums(list, playFirst)}
+        onClose={() => setAccountsOpen(false)}
       />
 
-      {/* Dual-mode Search Modal */}
+      {/* Online-First Dual-Mode Search Modal */}
       <SearchModal
         isOpen={searchOpen}
         initialTab={searchTab}
         shelfAlbums={albums}
+        spotifySignedIn={Boolean(spotifyProfile)}
         onClose={() => {
           setSearchOpen(false);
           engineRef.current?.setSearchMatches(null);
@@ -660,7 +717,9 @@ export function App() {
         onShelfHighlightChange={(ids) => {
           engineRef.current?.setSearchMatches(ids);
         }}
-        onAddOnlineAlbum={handleSaveAlbum}
+        onAddAlbumAndPlay={(alb, playNow, title, ncmId, qqMid) =>
+          handleAddAlbums([alb], playNow, title, ncmId, qqMid)
+        }
       />
 
       {/* Upload / Edit Album Modal */}

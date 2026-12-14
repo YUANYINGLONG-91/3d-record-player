@@ -203,7 +203,10 @@ function isLocalDevHost(): boolean {
 export function resolveImageFetchUrl(url: string): string {
   if (!url) return '';
   if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('/')) return url;
-  if (isLocalDevHost() && url.startsWith('https://')) {
+  if (typeof window !== 'undefined' && window.auralisDesktop?.apiBase && url.startsWith('http')) {
+    return `${window.auralisDesktop.apiBase}/api/image-proxy?url=${encodeURIComponent(url)}`;
+  }
+  if (isLocalDevHost() && url.startsWith('http')) {
     return `/api/image-proxy?url=${encodeURIComponent(url)}`;
   }
   return url;

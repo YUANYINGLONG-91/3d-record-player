@@ -1,7 +1,8 @@
 import type { AlbumRecord, LyricLine, TrackItem } from '../types/album';
 import { fetchNeteaseLyrics, resolveNeteaseSongUrl } from '../services/neteaseService';
+import { fetchQqLyrics, resolveQqSongUrl } from '../services/qqMusicService';
 
-export type StreamSourceKind = 'netease' | 'local' | 'preview' | 'synth';
+export type StreamSourceKind = 'netease' | 'qqmusic' | 'spotify' | 'local' | 'preview' | 'synth';
 
 export interface PlaybackSnapshot {
   isPlaying: boolean;
@@ -309,15 +310,26 @@ export class VinylAudioEngine {
         resolvedUrl = songUrl;
         sourceKind = 'netease';
       }
+    } else if (track?.qqSongMid) {
+      const [songUrl, lrc] = await Promise.all([
+        resolveQqSongUrl(track.qqSongMid),
+        fetchQqLyrics(track.qqSongMid),
+      ]);
+      if (seq !== this.playRequestSeq) return;
+      this.lyrics = lrc;
+      if (songUrl) {
+        resolvedUrl = songUrl;
+        sourceKind = 'qqmusic';
+      }
     } else if (track?.audioUrl) {
       resolvedUrl = track.audioUrl;
       sourceKind = 'local';
     } else if (track?.previewUrl) {
       resolvedUrl = track.previewUrl;
-      sourceKind = 'preview';
+      sourceKind = track.spotifyId ? 'spotify' : 'preview';
     } else if (album.audioUrl) {
       resolvedUrl = album.audioUrl;
-      sourceKind = album.audioUrl.startsWith('blob:') ? 'local' : 'preview';
+      sourceKind = album.audioUrl.startsWith('blob:') ? 'local' : album.spotifyId ? 'spotify' : 'preview';
     }
 
     if (seq !== this.playRequestSeq) return;

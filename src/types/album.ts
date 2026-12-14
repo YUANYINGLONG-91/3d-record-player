@@ -16,6 +16,8 @@ export type PlaybackMode = 'sequential' | 'repeat-all' | 'repeat-one' | 'shuffle
 
 export type NeteaseQualityLevel = 'standard' | 'higher' | 'exhigh' | 'lossless' | 'hires';
 
+export type MusicPlatformId = 'netease' | 'qqmusic' | 'spotify';
+
 export interface TrackItem {
   number: number;
   title: string;
@@ -25,6 +27,8 @@ export interface TrackItem {
   previewUrl?: string;
   audioUrl?: string;
   neteaseId?: number;
+  qqSongMid?: string;
+  spotifyId?: string;
 }
 
 export interface AlbumPalette {
@@ -49,9 +53,20 @@ export interface AlbumRecord {
   palette: AlbumPalette;
   tracks: TrackItem[];
   audioUrl?: string;
-  source: 'curated' | 'uploaded' | 'online' | 'netease-album' | 'netease-playlist';
+  source:
+    | 'curated'
+    | 'uploaded'
+    | 'online'
+    | 'netease-album'
+    | 'netease-playlist'
+    | 'qq-album'
+    | 'qq-playlist'
+    | 'spotify-album'
+    | 'spotify-playlist';
   neteaseId?: number;
   neteaseType?: 'album' | 'playlist';
+  qqId?: string;
+  spotifyId?: string;
   notes?: string;
   createdAt: number;
 }
@@ -65,8 +80,26 @@ export interface OnlineAlbumResult {
   coverUrl: string;
   coverThumbUrl: string;
   trackCount?: number;
-  source: 'itunes' | 'musicbrainz' | 'netease-album' | 'netease-playlist';
+  source: 'itunes' | 'musicbrainz' | 'netease-album' | 'netease-playlist' | 'qq-album' | 'spotify-album';
   previewUrl?: string;
+}
+
+export interface OnlineSongResult {
+  id: string;
+  title: string;
+  artist: string;
+  albumName: string;
+  albumId: string;
+  year: string;
+  genre: string;
+  coverUrl: string;
+  duration: string;
+  durationMs?: number;
+  previewUrl?: string;
+  neteaseId?: number;
+  qqSongMid?: string;
+  spotifyId?: string;
+  source: 'itunes' | 'netease' | 'qqmusic' | 'spotify';
 }
 
 export interface NeteaseUserProfile {
@@ -76,8 +109,37 @@ export interface NeteaseUserProfile {
   vipType: number;
 }
 
+export interface QQUserProfile {
+  uin: string;
+  nickname: string;
+  avatarUrl: string;
+}
+
+export interface SpotifyUserProfile {
+  id: string;
+  displayName: string;
+  avatarUrl: string;
+  product: string; // 'premium' | 'free'
+}
+
 export interface LyricLine {
   time: number; // seconds
   text: string;
   trans?: string;
+}
+
+export interface AuralisDesktopBridge {
+  isDesktop: boolean;
+  apiBase: string;
+  openQqLoginWindow: () => Promise<{ cookie: string; profile?: QQUserProfile } | null>;
+  openSpotifyAuth: (authUrl: string) => Promise<{ code?: string; error?: string }>;
+  windowMinimize: () => void;
+  windowMaximize: () => void;
+  windowClose: () => void;
+}
+
+declare global {
+  interface Window {
+    auralisDesktop?: AuralisDesktopBridge;
+  }
 }

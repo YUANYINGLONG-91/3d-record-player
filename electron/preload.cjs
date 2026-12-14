@@ -1,0 +1,14 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+const apiBaseArg = process.argv.find((arg) => arg.startsWith('--auralis-api-base='));
+const apiBase = apiBaseArg ? apiBaseArg.slice('--auralis-api-base='.length) : 'http://127.0.0.1:43821';
+
+contextBridge.exposeInMainWorld('auralisDesktop', {
+  isDesktop: true,
+  apiBase,
+  openQqLoginWindow: () => ipcRenderer.invoke('auralis:qq-login'),
+  openSpotifyAuth: (authUrl) => ipcRenderer.invoke('auralis:spotify-auth', authUrl),
+  windowMinimize: () => ipcRenderer.send('auralis:win-minimize'),
+  windowMaximize: () => ipcRenderer.send('auralis:win-maximize'),
+  windowClose: () => ipcRenderer.send('auralis:win-close'),
+});

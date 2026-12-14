@@ -51,6 +51,8 @@ function fmtTime(sec: number): string {
 
 const SOURCE_KEYS: Record<StreamSourceKind, TranslationKey> = {
   netease: 'srcNetease',
+  qqmusic: 'srcQqmusic',
+  spotify: 'srcSpotify',
   local: 'srcLocal',
   preview: 'srcPreview',
   synth: 'srcSynth',

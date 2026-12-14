@@ -560,18 +560,24 @@ export class VinylRecordAssembly {
     this.highlightAmount += (this.targetHighlight - this.highlightAmount) * k;
 
     // Position & rotation damping with 3-axis shelf-clearance pathing
-    const crossingUp = this.root.position.y < 2.38 && this.targetPosition.y > 2.38;
-    const crossingDown =
-      this.root.position.y > 2.38 && this.targetPosition.y < 2.25 && Math.abs(this.targetPosition.z) < 0.55;
+    const enteringCubbyFromAbove =
+      this.root.position.y > this.targetPosition.y + 0.14 &&
+      this.targetPosition.y < 2.45 &&
+      Math.abs(this.targetPosition.z) < 0.58;
+    const exitingCubbyUpward =
+      this.root.position.y < 2.45 &&
+      this.targetPosition.y > 2.45 &&
+      Math.abs(this.root.position.z) < 0.78;
 
-    if (crossingUp || crossingDown) {
+    if (exitingCubbyUpward) {
+      // Pull forward out of cubby before lifting above top plank
       this.root.position.x = THREE.MathUtils.lerp(this.root.position.x, this.targetPosition.x, k);
-      if (this.root.position.z < 0.72) {
-        this.root.position.z = THREE.MathUtils.lerp(this.root.position.z, Math.max(this.targetPosition.z, 0.8), k);
-      } else {
-        this.root.position.y = THREE.MathUtils.lerp(this.root.position.y, this.targetPosition.y, k);
-        this.root.position.z = THREE.MathUtils.lerp(this.root.position.z, Math.max(this.targetPosition.z, 0.8), k);
-      }
+      this.root.position.z = THREE.MathUtils.lerp(this.root.position.z, Math.max(this.targetPosition.z, 0.92), k);
+    } else if (enteringCubbyFromAbove) {
+      // Drop vertically in front of the credenza until aligned with cubby floor, then slide in
+      this.root.position.x = THREE.MathUtils.lerp(this.root.position.x, this.targetPosition.x, k);
+      this.root.position.y = THREE.MathUtils.lerp(this.root.position.y, this.targetPosition.y, k);
+      this.root.position.z = THREE.MathUtils.lerp(this.root.position.z, Math.max(this.root.position.z, 0.92), k);
     } else {
       this.root.position.lerp(this.targetPosition, k);
     }

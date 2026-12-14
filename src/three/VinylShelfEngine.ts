@@ -53,8 +53,8 @@ export class VinylShelfEngine {
 
   // Camera transition state
   private cameraAnimating = false;
-  private camTargetPos = new THREE.Vector3(0.15, 2.86, 5.95);
-  private camTargetLook = new THREE.Vector3(0, 1.58, 0);
+  private camTargetPos = new THREE.Vector3(0.1, 3.12, 7.15);
+  private camTargetLook = new THREE.Vector3(0, 1.88, -0.1);
 
   // Pointer & raycaster
   private raycaster = new THREE.Raycaster();
@@ -177,10 +177,10 @@ export class VinylShelfEngine {
     keyLight.shadow.mapSize.height = 2048;
     keyLight.shadow.camera.near = 1;
     keyLight.shadow.camera.far = 18;
-    keyLight.shadow.camera.left = -4.6;
-    keyLight.shadow.camera.right = 4.6;
-    keyLight.shadow.camera.top = 5.2;
-    keyLight.shadow.camera.bottom = -1.5;
+      keyLight.shadow.camera.left = -5.6;
+      keyLight.shadow.camera.right = 5.6;
+      keyLight.shadow.camera.top = 5.8;
+      keyLight.shadow.camera.bottom = -1.5;
     keyLight.shadow.bias = -0.0004;
     this.scene.add(keyLight);
 
@@ -348,7 +348,7 @@ export class VinylShelfEngine {
       const existing = this.assemblies.get(album.id);
       if (!existing) {
         const asm = new VinylRecordAssembly(album);
-        asm.root.position.set(0, 1.74, 0.85);
+        asm.root.position.set(0, 1.93, 0.85);
         this.scene.add(asm.root);
         this.assemblies.set(album.id, asm);
       } else if (
@@ -468,25 +468,25 @@ export class VinylShelfEngine {
     this.cameraAnimating = true;
     switch (preset) {
       case 'turntable':
-        this.camTargetPos.set(-0.72, 3.42, 2.88);
-        this.camTargetLook.set(-0.58, 2.48, -0.05);
+        this.camTargetPos.set(-0.34, 3.42, 3.85);
+        this.camTargetLook.set(-0.3, 2.74, -0.05);
         break;
       case 'gallery':
-        this.camTargetPos.set(0, 2.58, 7.25);
-        this.camTargetLook.set(0, 2.16, 0.6);
+        this.camTargetPos.set(0, 2.26, 7.1);
+        this.camTargetLook.set(0, 2.12, 0.8);
         break;
       case 'inspect':
-        this.camTargetPos.set(-0.22, 2.18, 4.65);
-        this.camTargetLook.set(-0.22, 2.02, 1.85);
+        this.camTargetPos.set(-0.22, 2.32, 4.78);
+        this.camTargetLook.set(-0.22, 2.14, 1.85);
         break;
       case 'lower-shelf':
-        this.camTargetPos.set(0.0, 1.18, 4.35);
-        this.camTargetLook.set(0, 1.05, 0);
+        this.camTargetPos.set(0.0, 1.35, 4.65);
+        this.camTargetLook.set(0, 1.2, 0);
         break;
       case 'overview':
       default:
-        this.camTargetPos.set(0.15, 2.86, 5.95);
-        this.camTargetLook.set(0, 1.58, 0);
+        this.camTargetPos.set(0.1, 3.12, 7.15);
+        this.camTargetLook.set(0, 1.88, -0.1);
         break;
     }
   }
@@ -500,9 +500,9 @@ export class VinylShelfEngine {
     });
 
     if (this.layoutMode === 'front-gallery') {
-      const cols = Math.min(4, Math.max(3, Math.ceil(Math.sqrt(total * 1.2))));
-      const spacingX = 1.26;
-      const spacingY = 1.18;
+      const cols = Math.min(5, Math.max(3, Math.ceil(Math.sqrt(total * 1.55))));
+      const spacingX = 1.15;
+      const spacingY = 1.12;
       const rows = Math.ceil(total / cols);
 
       this.orderedIds.forEach((id, idx) => {
@@ -528,12 +528,12 @@ export class VinylShelfEngine {
         const col = idx % cols;
         const rowItems = row === rows - 1 ? total - row * cols : cols;
         const x = (col - (rowItems - 1) / 2) * spacingX;
-        const y = 0.82 + (rows - 1 - row) * spacingY;
+        const y = 2.14 + ((rows - 1) / 2 - row) * spacingY;
         const z = 1.42 + (isHovered ? 0.26 : 0);
 
         asm.targetPosition.set(x, y, z);
-        asm.targetRotation.set(-0.06, isHovered ? -0.14 : 0, 0);
-        asm.targetScale = isHovered ? 1.05 : 0.96;
+        asm.targetRotation.set(-0.04, isHovered ? -0.14 : 0, 0);
+        asm.targetScale = isHovered ? 1.0 : 0.91;
         asm.targetPullOut = isHovered ? 0.3 : 0;
         asm.targetHover = isHovered ? 1 : 0;
         asm.targetDim = isMatched ? 0 : 1;
@@ -591,14 +591,14 @@ export class VinylShelfEngine {
       asm.targetHighlight = this.searchMatchedIds && isMatched ? 1 : 0;
     });
 
-    // 3. Distribute remaining albums across the 6 cubbies (Upper: L/C/R, Lower: L/C/R)
+    // 3. Distribute remaining albums across the 6 credenza cubbies (Upper: y=1.93, Lower: y=0.81)
     const bays = [
-      { y: 1.74, startX: -2.28, maxCount: 28 },
-      { y: 1.74, startX: -0.68, maxCount: 28 },
-      { y: 1.74, startX: 0.88, maxCount: 28 },
-      { y: 0.62, startX: -2.28, maxCount: 28 },
-      { y: 0.62, startX: -0.68, maxCount: 28 },
-      { y: 0.62, startX: 0.88, maxCount: 28 },
+      { y: 1.93, startX: -2.42, maxCount: 30 },
+      { y: 1.93, startX: -0.74, maxCount: 30 },
+      { y: 1.93, startX: 0.94, maxCount: 30 },
+      { y: 0.81, startX: -2.42, maxCount: 30 },
+      { y: 0.81, startX: -0.74, maxCount: 30 },
+      { y: 0.81, startX: 0.94, maxCount: 30 },
     ];
 
     const perBayTarget = Math.max(4, Math.ceil(rackIds.length / bays.length));
@@ -656,13 +656,13 @@ export class VinylShelfEngine {
       const sel = this.assemblies.get(this.selectedId);
       if (sel) {
         if (this.layoutMode === 'turntable-stage') {
-          sel.targetPosition.set(0.12, 2.82, 0.56);
+          sel.targetPosition.set(-0.28, 3.04, 0.56);
           sel.targetRotation.set(-0.08, this.inspectFlipped ? Math.PI : -0.14, 0);
           sel.targetScale = 0.95;
         } else {
-          sel.targetPosition.set(-0.84, 2.04, 2.28);
+          sel.targetPosition.set(-0.84, 2.18, 2.34);
           sel.targetRotation.set(-0.04, this.inspectFlipped ? Math.PI : 0, 0);
-          sel.targetScale = 1.04;
+          sel.targetScale = 1.05;
         }
         sel.targetPullOut = this.inspectVinylPull;
         sel.targetHover = 0;

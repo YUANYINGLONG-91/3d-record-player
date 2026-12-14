@@ -53,9 +53,12 @@ function isLocalhost(): boolean {
 }
 
 export function getNeteaseApiBase(): string {
+  if (typeof window !== 'undefined' && window.auralisDesktop?.apiBase) {
+    return `${window.auralisDesktop.apiBase}/ncm`;
+  }
   const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY_API_BASE) : null;
   if (saved && saved.trim()) return saved.trim().replace(/\/+$/, '');
-  return isLocalhost() ? '/ncm' : 'http://127.0.0.1:3000';
+  return isLocalhost() ? '/ncm' : '';
 }
 
 export function setNeteaseApiBase(url: string): void {

@@ -40,6 +40,15 @@ export async function loadStoredAlbums(): Promise<AlbumRecord[]> {
         if (rows.length === 0) {
           resolve(CURATED_ALBUMS);
         } else {
+          // Auto-migrate legacy synthetic demo records ('curated-*') to real verified albums while preserving user albums
+          const userAdded = rows.filter((r) => !r.id.startsWith('curated-'));
+          const hasLegacyOnly = rows.some((r) => r.id.startsWith('curated-'));
+          if (hasLegacyOnly) {
+            const merged = [...userAdded, ...CURATED_ALBUMS];
+            merged.sort((a, b) => b.createdAt - a.createdAt);
+            resolve(merged);
+            return;
+          }
           rows.sort((a, b) => b.createdAt - a.createdAt);
           resolve(rows);
         }

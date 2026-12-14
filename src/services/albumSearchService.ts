@@ -1,4 +1,4 @@
-import type { AlbumPalette, OnlineAlbumResult, TrackItem } from '../types/album';
+import type { AlbumPalette, AlbumRecord, OnlineAlbumResult, OnlineSongResult, TrackItem, VinylFinish } from '../types/album';
 import { extractPaletteFromImage, loadSafeImage } from '../three/ProceduralTextures';
 
 interface ItunesAlbumRaw {
@@ -13,12 +13,35 @@ interface ItunesAlbumRaw {
   source?: 'itunes' | 'musicbrainz';
 }
 
-interface ItunesTrackRaw {
-  wrapperType?: string;
-  trackNumber?: number;
+interface ItunesSongRaw {
+  trackId?: number;
+  collectionId?: number;
   trackName?: string;
+  artistName?: string;
+  collectionName?: string;
+  releaseDate?: string;
+  primaryGenreName?: string;
+  artworkUrl100?: string;
   trackTimeMillis?: number;
   previewUrl?: string;
+  wrapperType?: string;
+  trackNumber?: number;
+}
+
+function getApiPrefix(): string {
+  if (typeof window !== 'undefined' && window.auralisDesktop?.apiBase) {
+    return window.auralisDesktop.apiBase;
+  }
+  const isLocal =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+  return isLocal ? '' : '';
+}
+
+function isLocalBridge(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.auralisDesktop?.apiBase) return true;
+  return window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
 }
 
 function upscaleArtwork(url: string): string {
@@ -37,6 +60,54 @@ function formatMillis(ms?: number): string {
   return `${min}:${String(sec).padStart(2, '0')}`;
 }
 
+export async function searchOnlineSongs(query: string): Promise<OnlineSongResult[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+
+  let raw: ItunesSongRaw[] = [];
+  if (isLocalBridge()) {
+    try {
+      const res = await fetch(`${getApiPrefix()}/api/search-songs?q=${encodeURIComponent(trimmed)}&limit=24`, {
+        signal: AbortSignal.timeout(8500),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { results?: ItunesSongRaw[] };
+        raw = data.results ?? [];
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  if (raw.length === 0) {
+    const directRes = await fetch(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(trimmed)}&entity=song&limit=24`,
+      { signal: AbortSignal.timeout(8500) }
+    );
+    if (directRes.ok) {
+      const data = (await directRes.json()) as { results?: ItunesSongRaw[] };
+      raw = data.results ?? [];
+    }
+  }
+
+  return raw
+    .filter((item) => item.trackName && item.artworkUrl100)
+    .map((item) => ({
+      id: String(item.trackId ?? Math.random()),
+      title: item.trackName ?? 'Untitled',
+      artist: item.artistName ?? 'Unknown Artist',
+      albumName: item.collectionName ?? item.trackName ?? 'Single',
+      albumId: String(item.collectionId ?? ''),
+      year: (item.releaseDate ?? '').slice(0, 4) || 'LP',
+      genre: item.primaryGenreName ?? 'Music',
+      coverUrl: upscaleArtwork(item.artworkUrl100 ?? ''),
+      duration: formatMillis(item.trackTimeMillis),
+      durationMs: item.trackTimeMillis,
+      previewUrl: item.previewUrl,
+      source: 'itunes',
+    }));
+}
+
 export async function searchOnlineAlbums(query: string): Promise<{
   results: OnlineAlbumResult[];
   providerLabel: string;
@@ -47,14 +118,9 @@ export async function searchOnlineAlbums(query: string): Promise<{
   let rawResults: ItunesAlbumRaw[] = [];
   let providerLabel = 'Apple Music / iTunes Catalog';
 
-  // 1. Try Vite dev/preview proxy endpoint when running locally
-  const isLocalVite =
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-
-  if (isLocalVite) {
+  if (isLocalBridge()) {
     try {
-      const res = await fetch(`/api/search-albums?q=${encodeURIComponent(trimmed)}&limit=18`, {
+      const res = await fetch(`${getApiPrefix()}/api/search-albums?q=${encodeURIComponent(trimmed)}&limit=18`, {
         signal: AbortSignal.timeout(9000),
       });
       if (res.ok) {
@@ -65,11 +131,10 @@ export async function searchOnlineAlbums(query: string): Promise<{
         }
       }
     } catch {
-      // Ignore and try direct browser fetch fallback
+      // fall through
     }
   }
 
-  // 2. Fallback to direct browser fetch if running as pure static bundle
   if (rawResults.length === 0) {
     try {
       const directUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(trimmed)}&entity=album&limit=18`;
@@ -79,7 +144,6 @@ export async function searchOnlineAlbums(query: string): Promise<{
         rawResults = data.results ?? [];
       }
     } catch {
-      // Try MusicBrainz direct CORS endpoint
       const mbUrl = `https://musicbrainz.org/ws/2/release-group?query=${encodeURIComponent(trimmed)}&limit=15&fmt=json`;
       const mbRes = await fetch(mbUrl, { signal: AbortSignal.timeout(8000) });
       if (mbRes.ok) {
@@ -133,27 +197,19 @@ export async function fetchOnlineAlbumDetails(result: OnlineAlbumResult): Promis
 
   if (result.source === 'itunes') {
     try {
-      const isLocalVite =
-        typeof window !== 'undefined' &&
-        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-
-      let json: { results?: ItunesTrackRaw[] } | null = null;
-      if (isLocalVite) {
-        const res = await fetch(`/api/album-tracks?id=${encodeURIComponent(result.id)}`, {
+      let json: { results?: ItunesSongRaw[] } | null = null;
+      if (isLocalBridge()) {
+        const res = await fetch(`${getApiPrefix()}/api/album-tracks?id=${encodeURIComponent(result.id)}`, {
           signal: AbortSignal.timeout(7000),
         });
-        if (res.ok) {
-          json = (await res.json()) as { results?: ItunesTrackRaw[] };
-        }
+        if (res.ok) json = (await res.json()) as { results?: ItunesSongRaw[] };
       }
       if (!json) {
         const directRes = await fetch(
           `https://itunes.apple.com/lookup?id=${encodeURIComponent(result.id)}&entity=song`,
           { signal: AbortSignal.timeout(7000) }
         );
-        if (directRes.ok) {
-          json = (await directRes.json()) as { results?: ItunesTrackRaw[] };
-        }
+        if (directRes.ok) json = (await directRes.json()) as { results?: ItunesSongRaw[] };
       }
 
       tracks = (json?.results ?? [])
@@ -162,10 +218,11 @@ export async function fetchOnlineAlbumDetails(result: OnlineAlbumResult): Promis
           number: item.trackNumber ?? idx + 1,
           title: item.trackName ?? `Track ${idx + 1}`,
           duration: formatMillis(item.trackTimeMillis),
+          durationMs: item.trackTimeMillis,
           previewUrl: item.previewUrl,
         }));
     } catch {
-      // Fallback placeholder tracklist
+      // Fallback placeholder
     }
   }
 
@@ -173,12 +230,9 @@ export async function fetchOnlineAlbumDetails(result: OnlineAlbumResult): Promis
     tracks = [
       { number: 1, title: `${result.title} (Side A Intro)`, duration: '4:18' },
       { number: 2, title: 'Analog Session I', duration: '5:04' },
-      { number: 3, title: 'Midnight Groove', duration: '4:42' },
-      { number: 4, title: `${result.title} (Reprise)`, duration: '6:11' },
     ];
   }
 
-  // Download cover safely & extract palette + cache crisp 1024px DataURL into IndexedDB so it works offline too!
   let palette: AlbumPalette = {
     primary: '#231f1d',
     secondary: '#141210',
@@ -194,8 +248,7 @@ export async function fetchOnlineAlbumDetails(result: OnlineAlbumResult): Promis
       const c = document.createElement('canvas');
       c.width = 900;
       c.height = 900;
-      const ctx = c.getContext('2d')!;
-      ctx.drawImage(img, 0, 0, 900, 900);
+      c.getContext('2d')!.drawImage(img, 0, 0, 900, 900);
       cachedCoverDataUrl = c.toDataURL('image/jpeg', 0.9);
     } catch {
       cachedCoverDataUrl = result.coverUrl;
@@ -203,4 +256,73 @@ export async function fetchOnlineAlbumDetails(result: OnlineAlbumResult): Promis
   }
 
   return { tracks, palette, cachedCoverDataUrl };
+}
+
+export async function buildAlbumFromOnlineSong(
+  song: OnlineSongResult,
+  vinylFinish: VinylFinish = 'black-180g'
+): Promise<AlbumRecord> {
+  if (song.albumId) {
+    const details = await fetchOnlineAlbumDetails({
+      id: song.albumId,
+      title: song.albumName,
+      artist: song.artist,
+      year: song.year,
+      genre: song.genre,
+      coverUrl: song.coverUrl,
+      coverThumbUrl: song.coverUrl,
+      source: 'itunes',
+      previewUrl: song.previewUrl,
+    });
+    return {
+      id: `online-itunes-${song.albumId}`,
+      title: song.albumName,
+      artist: song.artist,
+      year: song.year,
+      genre: song.genre,
+      label: 'Apple Digital Master',
+      catalogNo: `LP-${song.albumId.slice(-4)}`,
+      coverUrl: details.cachedCoverDataUrl,
+      vinylFinish,
+      jacketFinish: 'semi-gloss',
+      palette: details.palette,
+      tracks: details.tracks,
+      audioUrl: song.previewUrl || details.tracks.find((t) => t.previewUrl)?.previewUrl,
+      source: 'online',
+      notes: 'Added from online song search.',
+      createdAt: Date.now(),
+    };
+  }
+
+  const img = await loadSafeImage(song.coverUrl);
+  const palette = img
+    ? extractPaletteFromImage(img)
+    : { primary: '#231f1d', secondary: '#141210', accent: '#d9a441', textOnPrimary: '#f4efe6' };
+
+  return {
+    id: `online-song-${song.id}`,
+    title: song.albumName || song.title,
+    artist: song.artist,
+    year: song.year,
+    genre: song.genre,
+    label: 'Apple Digital Master',
+    catalogNo: `SG-${song.id.slice(-4)}`,
+    coverUrl: song.coverUrl,
+    vinylFinish,
+    jacketFinish: 'semi-gloss',
+    palette,
+    tracks: [
+      {
+        number: 1,
+        title: song.title,
+        artist: song.artist,
+        duration: song.duration,
+        durationMs: song.durationMs,
+        previewUrl: song.previewUrl,
+      },
+    ],
+    audioUrl: song.previewUrl,
+    source: 'online',
+    createdAt: Date.now(),
+  };
 }
