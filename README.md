@@ -1,27 +1,54 @@
+<div align="center">
+
 # AURALIS — 3D Vinyl Record Shelf & Listening Room
 
-An interactive, high-precision 3D vinyl record showcase and direct-drive turntable listening room built with **Three.js**, **React**, and **TypeScript**.
+**English** | [简体中文](./README.zh-CN.md)
 
-**Live Demo:** [https://yuanyinglong-91.github.io/vinyl-3d-shelf/](https://yuanyinglong-91.github.io/vinyl-3d-shelf/)
+An interactive, high-precision 3D vinyl record showcase, NetEase Cloud Music player, and direct-drive turntable listening room built with **Three.js**, **React**, and **TypeScript**.
 
-## Highlights
+**Live Site:** [https://yuanyinglong-91.github.io/vinyl-3d-shelf/](https://yuanyinglong-91.github.io/vinyl-3d-shelf/)
 
-- **High-Precision 3D Vinyl & Sleeve Modeling**
-  - **192-segment `LatheGeometry` 12" 180g LP profile** featuring outer beaded guard rim, lead-in bevel, playing grooves, dead-wax run-out area, raised label shoulder, and true center spindle hole.
-  - **GPU-procedural anti-aliased micro-grooves & radial anisotropy shader** (`MeshPhysicalMaterial` + custom GLSL `onBeforeCompile`) rendering realistic concentric spiral tracks, glossy inter-track spacer bands, and physically accurate rotating figure-8 ("bowtie") specular highlights with zero moiré aliasing.
-  - **Hollow 5-panel LP jacket** with open right pocket, die-cut archival paper inner sleeve (thumb cutout), subtle front ring-wear, auto-typeset readable spines, back cover tracklists & barcodes, and 1024px curved-typography center labels.
-  - **6 Vinyl Pressing Finishes & 3 Jacket Paper Stocks**: 180g Classic Black, Translucent Ruby Red, Deep Cobalt Blue, Amber Gold, Mint Cream, and Frosted Clear; Matte Linen, Semi-Gloss Laminated, and Kraft Board.
-- **Direct-Drive Audiophile Turntable**
-  - Precision-milled aluminum platter with dual-row 72-dot `InstancedMesh` stroboscope rim, machined brass record stabilizer clamp, illuminated amber strobe prism, 33/45 RPM selectors, pitch fader, S-shaped chrome tonearm, calibrated brass counterweight, anti-skate dial, and moving-coil cartridge tracking live playback progress at `33⅓ RPM`.
-  - Click directly on the 3D turntable to play or pause, or click the exposed disc in Inspect Mode to slide it in and out.
-- **Dual-Mode In-App Search**
-  - **Shelf Search**: Instant filtering across title, artist, genre, year, label, catalog number, and tracks with live 3D shelf highlighting and genre chips.
-  - **Online Catalog Search**: Search millions of real albums directly from the web app (Apple Music / iTunes Search API with MusicBrainz + Cover Art Archive fallback), pick a custom vinyl pressing color, and press albums onto your 3D shelf with automatic tracklists and color palette extraction.
-- **Custom Album & Cover Upload**
-  - Drag and drop cover images anywhere onto the 3D viewport or use the Upload Studio to add custom front/back cover artwork and optional local audio files (`MP3 / WAV / FLAC / OGG`). All custom collections and preferences persist locally via **IndexedDB**.
-- **Multiple Layouts & Finishes**
-  - Switch between **Collector Rack**, **Front Gallery**, and **Turntable Stage** views with 3-axis physical shelf-clearance pathing and record-store neighbor-parting hover physics.
-  - Choose from **American Walnut & Brass**, **Obsidian Wood & Steel**, and **Nordic Birch & Silver** credenza themes, plus an **Ultra / Balanced** render quality toggle.
+</div>
+
+---
+
+## Features
+
+- **NetEase Cloud Music Integration (MineRadio-Inspired Real Music Player)**
+  - **QR Code Scan Login** (official NetEase Cloud Music mobile app) & **Cookie (`MUSIC_U`) Login**.
+  - **One-Click Shelf Sync**: Turn your NetEase Playlists, Liked Songs, Saved Albums, Daily Recommendations, and NetEase Search results into physical 3D vinyl records on your shelf.
+  - **Full-Track Streaming & Synced Lyrics**: Stream full songs with selectable audio quality (`Standard`, `Higher`, `EXHigh 320k`, `Lossless FLAC`, `Hi-Res`) and toggle a MineRadio-style floating synced LRC lyrics stage over the 3D listening room.
+  - **Queue & Playback Modes**: Automatic continuous track progression across an album/playlist with `Play In Order`, `Repeat Album`, `Repeat Track`, and `Shuffle` modes, plus subtle **audio-reactive credenza LED lighting**.
+- **High-Precision 3D Vinyl & Direct-Drive Turntable**
+  - **192-segment `LatheGeometry` 12" 180g LP** with GPU-procedural anti-aliased micro-grooves, glossy inter-track spacer rings, dead-wax run-out area, and physically accurate radial ("bowtie") anisotropy via custom GLSL `onBeforeCompile`.
+  - **Hollow 5-panel LP jacket** with open right pocket, die-cut paper inner sleeve, readable spines, auto-generated back cover tracklists & barcodes, and 1024px curved-typography center labels.
+  - **Direct-Drive Turntable** with machined aluminum platter, dual-row 72-dot `InstancedMesh` stroboscope rim, brass stabilizer clamp puck, strobe prism light, 33/45 RPM indicators, pitch fader, S-shaped chrome tonearm, and moving-coil cartridge tracking live progress at `33⅓ RPM`.
+- **Multi-Track Local Album Upload & Global Catalog Search**
+  - Upload custom cover art, optional back cover, and **multiple local audio files (`MP3 / FLAC / WAV / M4A / OGG`)** at once to press a complete local album onto a 3D vinyl record.
+  - Built-in **Apple Music / iTunes & MusicBrainz** global album search works even on static GitHub Pages.
+  - Instant **English / 中文** UI language toggle right in the top navigation bar.
+
+---
+
+## Running Locally (Zero-Setup NetEase Bridge Included)
+
+When you run locally, Vite mounts an embedded NetEase Cloud Music API bridge at `/ncm` automatically — just open the app, click **NetEase Music**, and scan the QR code:
+
+```bash
+npm install
+npm run dev
+```
+
+## Using NetEase Cloud Music on GitHub Pages
+
+Because GitHub Pages serves static files only, NetEase EAPI signing requires an API bridge. You can either:
+
+1. **Run the included local bridge** on your machine while visiting [https://yuanyinglong-91.github.io/vinyl-3d-shelf/](https://yuanyinglong-91.github.io/vinyl-3d-shelf/):
+   ```bash
+   npm run ncm-server
+   ```
+   Then click **NetEase Music → Connect** (`http://127.0.0.1:3000`).
+2. **Or connect any self-hosted HTTPS `NeteaseCloudMusicApi`** instance (e.g., deployed to Vercel / Zeabur / Render) in the API Bridge input inside the **NetEase Music** studio modal.
 
 ## Keyboard Shortcuts
 
@@ -31,17 +58,3 @@ An interactive, high-precision 3D vinyl record showcase and direct-drive turntab
 | `Esc` | Close modal or return inspected album to shelf |
 | `Space` | Play / Pause turntable |
 | `←` / `→` | Step through albums while inspecting |
-
-## Local Development
-
-```bash
-npm install
-npm run dev
-```
-
-## Production Build
-
-```bash
-npm run build
-npm run preview
-```

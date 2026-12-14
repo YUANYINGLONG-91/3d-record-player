@@ -12,11 +12,19 @@ export type ShelfMaterialTheme = 'walnut-brass' | 'obsidian-steel' | 'birch-silv
 
 export type ShelfLayoutMode = 'collector-rack' | 'front-gallery' | 'turntable-stage';
 
+export type PlaybackMode = 'sequential' | 'repeat-all' | 'repeat-one' | 'shuffle';
+
+export type NeteaseQualityLevel = 'standard' | 'higher' | 'exhigh' | 'lossless' | 'hires';
+
 export interface TrackItem {
   number: number;
   title: string;
+  artist?: string;
   duration: string;
+  durationMs?: number;
   previewUrl?: string;
+  audioUrl?: string;
+  neteaseId?: number;
 }
 
 export interface AlbumPalette {
@@ -41,7 +49,9 @@ export interface AlbumRecord {
   palette: AlbumPalette;
   tracks: TrackItem[];
   audioUrl?: string;
-  source: 'curated' | 'uploaded' | 'online';
+  source: 'curated' | 'uploaded' | 'online' | 'netease-album' | 'netease-playlist';
+  neteaseId?: number;
+  neteaseType?: 'album' | 'playlist';
   notes?: string;
   createdAt: number;
 }
@@ -55,6 +65,19 @@ export interface OnlineAlbumResult {
   coverUrl: string;
   coverThumbUrl: string;
   trackCount?: number;
-  source: 'itunes' | 'musicbrainz';
+  source: 'itunes' | 'musicbrainz' | 'netease-album' | 'netease-playlist';
   previewUrl?: string;
+}
+
+export interface NeteaseUserProfile {
+  userId: number;
+  nickname: string;
+  avatarUrl: string;
+  vipType: number;
+}
+
+export interface LyricLine {
+  time: number; // seconds
+  text: string;
+  trans?: string;
 }

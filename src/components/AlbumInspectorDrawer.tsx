@@ -10,6 +10,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import type { AlbumRecord, TrackItem } from '../types/album';
+import { useI18n, type TranslationKey } from '../i18n/I18nContext';
 
 interface AlbumInspectorDrawerProps {
   album: AlbumRecord | null;
@@ -28,13 +29,13 @@ interface AlbumInspectorDrawerProps {
   onReturnToShelf: () => void;
 }
 
-const FINISH_NAMES: Record<AlbumRecord['vinylFinish'], string> = {
-  'black-180g': '180g Classic Black',
-  'ruby-red': 'Translucent Ruby Red',
-  'cobalt-blue': 'Deep Cobalt Blue',
-  'amber-gold': 'Amber Gold',
-  'mint-cream': 'Mint Cream',
-  'frosted-clear': 'Frosted Clear',
+const FINISH_KEYS: Record<AlbumRecord['vinylFinish'], TranslationKey> = {
+  'black-180g': 'finishBlack',
+  'ruby-red': 'finishRuby',
+  'cobalt-blue': 'finishCobalt',
+  'amber-gold': 'finishAmber',
+  'mint-cream': 'finishMint',
+  'frosted-clear': 'finishClear',
 };
 
 export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
@@ -53,6 +54,7 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
   onDeleteAlbum,
   onReturnToShelf,
 }) => {
+  const { t } = useI18n();
   if (!album) return null;
 
   const isThisPlaying = playingAlbumId === album.id && isPlaying;
@@ -60,10 +62,10 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
   return (
     <aside className="inspector-drawer" aria-label="Album 3D Inspector">
       <div className="inspector-header">
-        <span className="eyebrow">3D INSPECTOR · {album.catalogNo}</span>
+        <span className="eyebrow">{t('inspectorEyebrow')} · {album.catalogNo}</span>
         <button type="button" className="btn-ghost small" onClick={onReturnToShelf}>
           <Undo2 size={14} />
-          Return (Esc)
+          {t('returnToShelf')}
         </button>
       </div>
 
@@ -75,7 +77,7 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
           <div className="meta-badges">
             <span>{album.year}</span>
             <span>{album.genre}</span>
-            <span>{FINISH_NAMES[album.vinylFinish]}</span>
+            <span>{t(FINISH_KEYS[album.vinylFinish])}</span>
           </div>
         </div>
       </div>
@@ -84,7 +86,7 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
         <div className="slider-row">
           <div className="slider-label">
             <SlidersHorizontal size={13} />
-            <span>Slide Vinyl Disc</span>
+            <span>{t('slideVinylDisc')}</span>
             <strong>{Math.round(vinylPull * 100)}%</strong>
           </div>
           <input
@@ -104,7 +106,7 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
             onClick={onToggleFlip}
           >
             <FlipHorizontal2 size={14} />
-            {isFlipped ? 'Show Front' : 'Flip Back'}
+            {isFlipped ? t('showFront') : t('flipBack')}
           </button>
 
           <button
@@ -113,7 +115,7 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
             onClick={onToggleSpin}
           >
             <RotateCw size={14} className={isSpinning ? 'spin-slow' : ''} />
-            {isSpinning ? 'Stop Spin' : 'Spin Disc'}
+            {isSpinning ? t('stopSpin') : t('spinDisc')}
           </button>
         </div>
 
@@ -123,7 +125,7 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
           onClick={() => onPlayAlbum(album, 0)}
         >
           <Play size={15} />
-          {isThisPlaying ? 'Playing on Turntable — Restart' : 'Play on Direct-Drive Turntable'}
+          {isThisPlaying ? t('playingOnTurntable') : t('playOnTurntable')}
         </button>
       </div>
 
@@ -132,8 +134,8 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
       <div className="tracklist-section">
         <div className="section-label">
           <Disc3 size={13} />
-          <span>Tracklist ({album.tracks.length})</span>
-          <small>Click any track to drop needle</small>
+          <span>{t('tracklist')} ({album.tracks.length})</span>
+          <small>{t('clickToDropNeedle')}</small>
         </div>
         <div className="tracklist-scroll">
           {album.tracks.map((track: TrackItem, idx: number) => {
@@ -146,7 +148,10 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
                 onClick={() => onPlayAlbum(album, idx)}
               >
                 <span className="track-num">{String(track.number).padStart(2, '0')}</span>
-                <span className="track-title">{track.title}</span>
+                <span className="track-title">
+                  {track.title}
+                  {track.artist ? ` — ${track.artist}` : ''}
+                </span>
                 <span className="track-dur">{track.duration}</span>
               </button>
             );
@@ -156,14 +161,14 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
 
       <div className="inspector-footer">
         <button type="button" className="btn-secondary small" onClick={() => onEditAlbum(album)}>
-          <Edit3 size={13} /> Edit Cover / Wax
+          <Edit3 size={13} /> {t('editCoverWax')}
         </button>
         <button
           type="button"
           className="btn-danger small"
           onClick={() => onDeleteAlbum(album.id)}
         >
-          <Trash2 size={13} /> Remove
+          <Trash2 size={13} /> {t('remove')}
         </button>
       </div>
     </aside>

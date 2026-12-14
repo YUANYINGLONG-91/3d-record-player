@@ -1,6 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createRequire } from 'node:module';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+
+const require = createRequire(import.meta.url);
 
 const ALLOWED_IMAGE_HOSTS = [
   'mzstatic.com',
@@ -14,11 +17,146 @@ const ALLOWED_IMAGE_HOSTS = [
   'last.fm',
   'fastly.net',
   'akamaized.net',
+  'music.126.net',
+  '126.net',
 ];
 
 function isAllowedImageHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
   return ALLOWED_IMAGE_HOSTS.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
+}
+
+type NcmApiModule = Record<string, (params: Record<string, unknown>) => Promise<{ status: number; body: unknown; cookie?: string[] }>>;
+let ncmApiCache: NcmApiModule | null = null;
+
+function getNcmApi(): NcmApiModule {
+  if (!ncmApiCache) {
+    ncmApiCache = require('@neteasecloudmusicapienhanced/api') as NcmApiModule;
+  }
+  return ncmApiCache;
+}
+
+const NCM_ROUTE_MAP: Record<string, string> = {
+  '/login/qr/key': 'login_qr_key',
+  '/login/qr/create': 'login_qr_create',
+  '/login/qr/check': 'login_qr_check',
+  '/login/status': 'login_status',
+  '/user/account': 'user_account',
+  '/user/playlist': 'user_playlist',
+  '/album/sublist': 'album_sublist',
+  '/recommend/resource': 'recommend_resource',
+  '/recommend/songs': 'recommend_songs',
+  '/playlist/detail': 'playlist_detail',
+  '/playlist/track/all': 'playlist_track_all',
+  '/album': 'album',
+  '/cloudsearch': 'cloudsearch',
+  '/song/url/v1': 'song_url_v1',
+  '/song/url': 'song_url',
+  '/lyric': 'lyric',
+  '/top/playlist': 'top_playlist',
+  '/personalized': 'personalized',
+};
+
+async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  if (req.method !== 'POST' && req.method !== 'PUT') return {};
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  const raw = Buffer.concat(chunks).toString('utf8').trim();
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+async function handleNcmRequest(req: IncomingMessage, res: ServerResponse, reqUrl: URL): Promise<void> {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-NCM-Cookie');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
+
+  const subPath = reqUrl.pathname.replace(/^\/ncm/, '') || '/';
+  if (subPath === '/health') {
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ ok: true, mode: 'embedded-local' }));
+    return;
+  }
+
+  const fnName = NCM_ROUTE_MAP[subPath];
+  if (!fnName) {
+    res.statusCode = 404;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ code: 404, error: `Unsupported NetEase route: ${subPath}` }));
+    return;
+  }
+
+  try {
+    const api = getNcmApi();
+    const fn = api[fnName];
+    if (typeof fn !== 'function') {
+      throw new Error(`Endpoint ${fnName} not found`);
+    }
+
+    const bodyParams = await readJsonBody(req);
+    const params: Record<string, unknown> = {};
+    for (const [k, v] of reqUrl.searchParams.entries()) {
+      params[k] = v;
+    }
+    Object.assign(params, bodyParams);
+
+    const headerCookie = req.headers['x-ncm-cookie'];
+    if (typeof headerCookie === 'string' && headerCookie.trim() && !params.cookie) {
+      params.cookie = headerCookie.trim();
+    }
+
+    let result: { status: number; body: unknown };
+    if (fnName === 'song_url_v1') {
+      try {
+        result = await fn({ ...params, crypto: 'eapi' });
+      } catch {
+        const brMap: Record<string, number> = {
+          standard: 128000,
+          higher: 192000,
+          exhigh: 320000,
+          lossless: 999000,
+          hires: 999000,
+        };
+        const br = brMap[String(params.level || 'exhigh')] ?? 320000;
+        try {
+          result = await api.song_url({ id: params.id, br, cookie: params.cookie });
+        } catch {
+          result = { status: 200, body: { code: 200, data: [{ id: Number(params.id), url: null }] } };
+        }
+      }
+    } else {
+      result = await fn(params);
+    }
+    res.statusCode = result.status || 200;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(JSON.stringify(result.body));
+  } catch (err) {
+    const apiErr = err as { status?: number; body?: unknown; message?: string };
+    res.statusCode = apiErr.status || 500;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(
+      JSON.stringify(
+        apiErr.body ?? {
+          code: res.statusCode,
+          error: apiErr.message || String(err),
+        }
+      )
+    );
+  }
 }
 
 async function handleApiMiddleware(req: IncomingMessage, res: ServerResponse, next: () => void): Promise<void> {
@@ -28,6 +166,11 @@ async function handleApiMiddleware(req: IncomingMessage, res: ServerResponse, ne
   }
 
   const reqUrl = new URL(req.url, 'http://localhost');
+
+  if (reqUrl.pathname.startsWith('/ncm/')) {
+    await handleNcmRequest(req, res, reqUrl);
+    return;
+  }
 
   if (reqUrl.pathname === '/api/search-albums') {
     const query = (reqUrl.searchParams.get('q') ?? '').trim();
@@ -158,7 +301,7 @@ async function handleApiMiddleware(req: IncomingMessage, res: ServerResponse, ne
       return;
     }
 
-    if (parsed.protocol !== 'https:' || !isAllowedImageHost(parsed.hostname)) {
+    if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !isAllowedImageHost(parsed.hostname)) {
       res.statusCode = 403;
       res.end('Host not allowed');
       return;

@@ -274,6 +274,14 @@ export class ShelfEnvironmentBuilder {
     this.shelfGroup.add(group);
   }
 
+  public setAudioEnergy(energy: number): void {
+    const e = Math.max(0, Math.min(1, energy));
+    this.ledStripMat.emissiveIntensity = 1.85 + e * 1.15;
+    for (const light of this.shelfLights) {
+      light.intensity = 0.88 + e * 0.62;
+    }
+  }
+
   public applyTheme(theme: ShelfMaterialTheme): void {
     const woodKey = theme === 'birch-silver' ? 'birch' : theme === 'obsidian-steel' ? 'ebony' : 'walnut';
     const maps = getWoodTextures(woodKey);

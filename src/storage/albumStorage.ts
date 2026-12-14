@@ -59,10 +59,14 @@ export async function saveAllAlbums(albums: AlbumRecord[]): Promise<void> {
       const store = tx.objectStore(STORE_ALBUMS);
       store.clear();
       for (const album of albums) {
-        // Strip transient blob: audio URLs that expire across browser restarts unless data URL
+        // Strip transient blob: audio URLs while preserving NetEase IDs & HTTPS preview URLs
         const sanitized: AlbumRecord = {
           ...album,
           audioUrl: album.audioUrl?.startsWith('blob:') ? undefined : album.audioUrl,
+          tracks: album.tracks.map((t) => ({
+            ...t,
+            audioUrl: t.audioUrl?.startsWith('blob:') ? undefined : t.audioUrl,
+          })),
         };
         store.put(sanitized);
       }

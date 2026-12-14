@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Disc3, Globe, Library, Loader2, Play, Plus, Search, Sparkles, X } from 'lucide-react';
 import type { AlbumRecord, OnlineAlbumResult, VinylFinish } from '../types/album';
 import { fetchOnlineAlbumDetails, searchOnlineAlbums } from '../services/albumSearchService';
+import { useI18n, type TranslationKey } from '../i18n/I18nContext';
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -17,13 +18,13 @@ interface SearchModalProps {
 
 const HOT_QUERIES = ['City Pop', 'Miles Davis', 'Daft Punk', 'Ryuichi Sakamoto', 'Pink Floyd', 'Radiohead', 'Bill Evans', 'Nujabes'];
 
-const FINISH_OPTIONS: Array<{ value: VinylFinish; label: string; dot: string }> = [
-  { value: 'black-180g', label: '180g Classic Black', dot: '#1c1c20' },
-  { value: 'ruby-red', label: 'Translucent Ruby Red', dot: '#9e1b2c' },
-  { value: 'cobalt-blue', label: 'Deep Cobalt Blue', dot: '#1e50a2' },
-  { value: 'amber-gold', label: 'Amber Gold', dot: '#c97b1e' },
-  { value: 'mint-cream', label: 'Mint Cream', dot: '#9fc5b2' },
-  { value: 'frosted-clear', label: 'Frosted Clear', dot: '#cbd7dc' },
+const FINISH_OPTIONS: Array<{ value: VinylFinish; key: TranslationKey; dot: string }> = [
+  { value: 'black-180g', key: 'finishBlack', dot: '#1c1c20' },
+  { value: 'ruby-red', key: 'finishRuby', dot: '#9e1b2c' },
+  { value: 'cobalt-blue', key: 'finishCobalt', dot: '#1e50a2' },
+  { value: 'amber-gold', key: 'finishAmber', dot: '#c97b1e' },
+  { value: 'mint-cream', key: 'finishMint', dot: '#9fc5b2' },
+  { value: 'frosted-clear', key: 'finishClear', dot: '#cbd7dc' },
 ];
 
 export const SearchModal: React.FC<SearchModalProps> = ({
@@ -37,6 +38,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   onShelfHighlightChange,
   onAddOnlineAlbum,
 }) => {
+  const { t } = useI18n();
   const [tab, setTab] = useState<'shelf' | 'online'>(initialTab);
   const [query, setQuery] = useState(initialQuery);
   const [selectedGenre, setSelectedGenre] = useState<string>('ALL');
@@ -166,7 +168,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               onClick={() => setTab('shelf')}
             >
               <Library size={15} />
-              My Shelf ({shelfAlbums.length})
+              {t('myShelf')} ({shelfAlbums.length})
             </button>
             <button
               type="button"
@@ -174,7 +176,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               onClick={() => setTab('online')}
             >
               <Globe size={15} />
-              Online Catalog Search
+              {t('onlineSearchTab')}
             </button>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close search">
@@ -189,21 +191,17 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={
-              tab === 'shelf'
-                ? 'Search shelf by album title, artist, genre, year, or track...'
-                : 'Search global catalog (e.g. Abbey Road, Daft Punk, City Pop)...'
-            }
+            placeholder={tab === 'shelf' ? t('searchShelfInput') : t('searchOnlineInput')}
           />
           {query && (
             <button type="button" className="clear-input-btn" onClick={() => setQuery('')}>
-              Clear
+              {t('clear')}
             </button>
           )}
           {tab === 'online' && (
             <button type="submit" className="btn-primary" disabled={onlineLoading || !query.trim()}>
               {onlineLoading ? <Loader2 size={15} className="spin" /> : <Search size={15} />}
-              Search
+              {t('search')}
             </button>
           )}
         </form>
@@ -218,15 +216,15 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                   className={`chip-btn ${selectedGenre === g ? 'active-chip' : ''}`}
                   onClick={() => setSelectedGenre(g)}
                 >
-                  {g === 'ALL' ? 'All Genres' : g}
+                  {g === 'ALL' ? t('allGenres') : g}
                 </button>
               ))}
             </div>
             <div className="search-meta-bar">
               <span>
                 {query.trim() || selectedGenre !== 'ALL'
-                  ? `Showing ${shelfMatches.length} matching records (highlighted on the 3D shelf)`
-                  : 'All records on your shelf — click any album to pull out and inspect in 3D'}
+                  ? `${shelfMatches.length} / ${shelfAlbums.length}`
+                  : t('allRecordsHint')}
               </span>
             </div>
             <div className="shelf-search-grid">
@@ -289,7 +287,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             <div className="online-toolbar">
               <div className="hot-chips">
                 <span className="muted-label">
-                  <Sparkles size={13} /> Popular:
+                  <Sparkles size={13} /> {t('popular')}
                 </span>
                 {HOT_QUERIES.map((tag) => (
                   <button
@@ -307,7 +305,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               </div>
 
               <div className="pressing-picker">
-                <span className="muted-label">Vinyl Pressing:</span>
+                <span className="muted-label">{t('vinylPressing')}</span>
                 <select
                   value={selectedFinish}
                   onChange={(e) => setSelectedFinish(e.target.value as VinylFinish)}
@@ -315,7 +313,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                 >
                   {FINISH_OPTIONS.map((f) => (
                     <option key={f.value} value={f.value}>
-                      {f.label}
+                      {t(f.key)}
                     </option>
                   ))}
                 </select>
@@ -333,7 +331,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             {onlineLoading ? (
               <div className="loading-center">
                 <Loader2 size={28} className="spin" />
-                <span>Searching global album artwork & tracklists...</span>
+                <span>{t('searchingCatalog')}</span>
               </div>
             ) : (
               <div className="online-results-grid">
@@ -360,11 +358,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     >
                       {addingId === item.id ? (
                         <>
-                          <Loader2 size={14} className="spin" /> Pressing...
+                          <Loader2 size={14} className="spin" /> {t('pressing')}
                         </>
                       ) : (
                         <>
-                          <Plus size={14} /> Add to 3D Shelf
+                          <Plus size={14} /> {t('addToShelf')}
                         </>
                       )}
                     </button>

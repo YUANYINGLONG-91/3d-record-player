@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "ncm-server": "node scripts/ncm-server.mjs"
   },
   "dependencies": {
+    "@neteasecloudmusicapienhanced/api": "^4.42.0",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

@@ -65,6 +65,7 @@ export class VinylShelfEngine {
   private lastTime = performance.now();
   private disposed = false;
   private initialPlacementDone = false;
+  private energyProvider: (() => number) | null = null;
 
   constructor(container: HTMLElement, callbacks: EngineCallbacks = {}) {
     this.container = container;
@@ -318,6 +319,10 @@ export class VinylShelfEngine {
       this.callbacks.onPlayAlbum?.(asm.album);
     }
   };
+
+  public setEnergyProvider(fn: (() => number) | null): void {
+    this.energyProvider = fn;
+  }
 
   public setQualityMode(mode: RenderQualityMode): void {
     this.qualityMode = mode;
@@ -689,6 +694,7 @@ export class VinylShelfEngine {
 
       this.controls.update();
       this.turntable.update(dt, this.isPlaying, this.trackProgress);
+      this.shelfBuilder.setAudioEnergy(this.isPlaying && this.energyProvider ? this.energyProvider() : 0);
 
       if (this.playingId) {
         const playingAsm = this.assemblies.get(this.playingId);

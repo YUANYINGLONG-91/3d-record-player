@@ -1,16 +1,24 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Camera,
+  Cloud,
   Disc3,
   Globe,
   Grid2x2,
+  Languages,
   Layers,
   RotateCcw,
   Search,
   Sparkles,
   Upload,
 } from 'lucide-react';
-import type { AlbumRecord, ShelfLayoutMode, ShelfMaterialTheme } from './types/album';
+import type {
+  AlbumRecord,
+  NeteaseUserProfile,
+  PlaybackMode,
+  ShelfLayoutMode,
+  ShelfMaterialTheme,
+} from './types/album';
 import { CURATED_ALBUMS } from './data/curatedAlbums';
 import { VinylShelfEngine, type RenderQualityMode } from './three/VinylShelfEngine';
 import { VinylAudioEngine, type PlaybackSnapshot } from './audio/VinylAudioEngine';
@@ -22,18 +30,19 @@ import {
   savePreferences,
 } from './storage/albumStorage';
 import { extractPaletteFromImage, loadSafeImage } from './three/ProceduralTextures';
+import { fetchNeteaseProfile } from './services/neteaseService';
+import { useI18n } from './i18n/I18nContext';
 import { SearchModal } from './components/SearchModal';
 import { UploadAlbumModal } from './components/UploadAlbumModal';
 import { AlbumInspectorDrawer } from './components/AlbumInspectorDrawer';
 import { TurntableBar } from './components/TurntableBar';
+import { NeteaseModal } from './components/NeteaseModal';
+import { LyricsOverlay } from './components/LyricsOverlay';
 
-const THEME_OPTIONS: Array<{ id: ShelfMaterialTheme; label: string; color: string }> = [
-  { id: 'walnut-brass', label: 'American Walnut & Brass', color: '#6b4228' },
-  { id: 'obsidian-steel', label: 'Obsidian Wood & Steel', color: '#22242a' },
-  { id: 'birch-silver', label: 'Nordic Birch & Silver', color: '#d4be9d' },
-];
+const PLAYBACK_MODES: PlaybackMode[] = ['sequential', 'repeat-all', 'repeat-one', 'shuffle'];
 
 export function App() {
+  const { lang, toggleLang, t } = useI18n();
   const viewportRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<VinylShelfEngine | null>(null);
   const audioRef = useRef<VinylAudioEngine | null>(null);
@@ -59,39 +68,65 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTab, setSearchTab] = useState<'shelf' | 'online'>('shelf');
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [neteaseOpen, setNeteaseOpen] = useState(false);
+  const [neteaseProfile, setNeteaseProfile] = useState<NeteaseUserProfile | null>(null);
   const [editingAlbum, setEditingAlbum] = useState<AlbumRecord | null>(null);
   const [droppedFileAlbum, setDroppedFileAlbum] = useState<AlbumRecord | null>(null);
   const [isViewportDragging, setIsViewportDragging] = useState(false);
 
+  // Playback state
   const [playingAlbum, setPlayingAlbum] = useState<AlbumRecord | null>(null);
   const [playingTrackIdx, setPlayingTrackIdx] = useState(0);
+  const [playbackMode, setPlaybackMode] = useState<PlaybackMode>('repeat-all');
+  const [showLyrics, setShowLyrics] = useState(true);
   const [playback, setPlayback] = useState<PlaybackSnapshot>({
     isPlaying: false,
+    loading: false,
     progress: 0,
     currentTime: 0,
     duration: 30,
     isSynthesized: false,
+    streamSource: 'synth',
+    lyrics: [],
   });
   const [volume, setVolume] = useState(0.75);
   const [crackleEnabled, setCrackleEnabled] = useState(true);
 
   const playAlbumRef = useRef<(album: AlbumRecord, trackIdx?: number) => void>(() => {});
   const toggleTurntableRef = useRef<() => void>(() => {});
+  const handleTrackEndedRef = useRef<() => void>(() => {});
 
   const handlePlayAlbum = useCallback((album: AlbumRecord, trackIdx = 0) => {
+    const safeIdx = Math.max(0, Math.min(album.tracks.length - 1, trackIdx));
     setPlayingAlbum(album);
-    setPlayingTrackIdx(trackIdx);
-    const track = album.tracks[trackIdx];
+    setPlayingTrackIdx(safeIdx);
+    const track = album.tracks[safeIdx];
     void audioRef.current?.playAlbumTrack(album, track);
   }, []);
 
   playAlbumRef.current = handlePlayAlbum;
+
   toggleTurntableRef.current = () => {
     if (playingAlbum) {
       audioRef.current?.togglePause();
     } else {
       const target = selectedAlbum ?? albums[0];
       if (target) handlePlayAlbum(target, 0);
+    }
+  };
+
+  handleTrackEndedRef.current = () => {
+    if (!playingAlbum || playingAlbum.tracks.length === 0) return;
+    const len = playingAlbum.tracks.length;
+    if (playbackMode === 'repeat-one') {
+      handlePlayAlbum(playingAlbum, playingTrackIdx);
+    } else if (playbackMode === 'shuffle') {
+      const next = len > 1 ? Math.floor(Math.random() * len) : 0;
+      handlePlayAlbum(playingAlbum, next);
+    } else if (playingTrackIdx + 1 < len) {
+      handlePlayAlbum(playingAlbum, playingTrackIdx + 1);
+    } else if (playbackMode === 'repeat-all') {
+      handlePlayAlbum(playingAlbum, 0);
     }
   };
 
@@ -103,8 +138,7 @@ export function App() {
         if (active) setPlayback(snap);
       },
       () => {
-        if (!active) return;
-        setPlayback((prev) => ({ ...prev, isPlaying: false, progress: 0, currentTime: 0 }));
+        if (active) handleTrackEndedRef.current();
       }
     );
     audioRef.current = audio;
@@ -138,19 +172,23 @@ export function App() {
           setVinylPull(amount);
         },
       });
+      engine.setEnergyProvider(() => audio.getLiveEnergy());
       engineRef.current = engine;
     }
 
-    void Promise.all([loadStoredAlbums(), loadPreferences()]).then(([storedAlbums, prefs]) => {
-      if (!active) return;
-      setAlbums(storedAlbums);
-      setTheme(prefs.theme);
-      setLayoutMode(prefs.layoutMode);
-      engineRef.current?.setTheme(prefs.theme);
-      engineRef.current?.setLayoutMode(prefs.layoutMode);
-      engineRef.current?.setAlbums(storedAlbums);
-      setLoaded(true);
-    });
+    void Promise.all([loadStoredAlbums(), loadPreferences(), fetchNeteaseProfile()]).then(
+      ([storedAlbums, prefs, ncmProf]) => {
+        if (!active) return;
+        setAlbums(storedAlbums);
+        setTheme(prefs.theme);
+        setLayoutMode(prefs.layoutMode);
+        setNeteaseProfile(ncmProf);
+        engineRef.current?.setTheme(prefs.theme);
+        engineRef.current?.setLayoutMode(prefs.layoutMode);
+        engineRef.current?.setAlbums(storedAlbums);
+        setLoaded(true);
+      }
+    );
 
     return () => {
       active = false;
@@ -189,6 +227,7 @@ export function App() {
         if (e.key === 'Escape') {
           setSearchOpen(false);
           setUploadOpen(false);
+          setNeteaseOpen(false);
         }
         return;
       }
@@ -200,6 +239,7 @@ export function App() {
       } else if (e.key === 'Escape') {
         if (searchOpen) setSearchOpen(false);
         else if (uploadOpen) setUploadOpen(false);
+        else if (neteaseOpen) setNeteaseOpen(false);
         else if (selectedAlbum) engineRef.current?.selectAlbum(null);
       } else if (e.key === ' ' && playingAlbum) {
         e.preventDefault();
@@ -215,7 +255,7 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, uploadOpen, selectedAlbum, playingAlbum, albums]);
+  }, [searchOpen, uploadOpen, neteaseOpen, selectedAlbum, playingAlbum, albums]);
 
   const handleChangeTheme = (nextTheme: ShelfMaterialTheme) => {
     setTheme(nextTheme);
@@ -240,6 +280,23 @@ export function App() {
     setTimeout(() => {
       engineRef.current?.selectAlbum(record.id);
     }, 80);
+  };
+
+  const handleAddNeteaseAlbums = (incoming: AlbumRecord[], playFirst = false, focusSongId?: number) => {
+    if (incoming.length === 0) return;
+    setAlbums((prev) => {
+      const incomingIds = new Set(incoming.map((a) => a.id));
+      const kept = prev.filter((a) => !incomingIds.has(a.id));
+      return [...incoming, ...kept];
+    });
+    const first = incoming[0];
+    setTimeout(() => {
+      engineRef.current?.selectAlbum(first.id);
+      if (playFirst) {
+        const tIdx = focusSongId ? Math.max(0, first.tracks.findIndex((tr) => tr.neteaseId === focusSongId)) : 0;
+        handlePlayAlbum(first, tIdx);
+      }
+    }, 90);
   };
 
   const handleDeleteAlbum = (albumId: string) => {
@@ -290,6 +347,12 @@ export function App() {
     setUploadOpen(true);
   };
 
+  const themeOptions: Array<{ id: ShelfMaterialTheme; label: string; color: string }> = [
+    { id: 'walnut-brass', label: t('themeWalnut'), color: '#6b4228' },
+    { id: 'obsidian-steel', label: t('themeObsidian'), color: '#22242a' },
+    { id: 'birch-silver', label: t('themeBirch'), color: '#d4be9d' },
+  ];
+
   const tooltipX = hoveredAlbum ? Math.min(window.innerWidth - 295, hoveredAlbum.x + 16) : 0;
   const tooltipY = hoveredAlbum ? Math.min(window.innerHeight - 96, Math.max(76, hoveredAlbum.y - 24)) : 0;
 
@@ -330,8 +393,18 @@ export function App() {
             }}
           >
             <Search size={14} />
-            <span>Search shelf or online catalog...</span>
+            <span>{t('searchPlaceholderShort')}</span>
             <kbd>/</kbd>
+          </button>
+
+          <button
+            type="button"
+            className={`btn-netease small ${neteaseProfile ? 'connected' : ''}`}
+            onClick={() => setNeteaseOpen(true)}
+          >
+            <Cloud size={14} />
+            <span>{neteaseProfile ? neteaseProfile.nickname : t('neteaseMusic')}</span>
+            {neteaseProfile && <span className="online-dot" />}
           </button>
 
           <button
@@ -343,7 +416,7 @@ export function App() {
             }}
           >
             <Globe size={14} />
-            Online Catalog
+            {t('onlineCatalog')}
           </button>
 
           <button
@@ -356,7 +429,7 @@ export function App() {
             }}
           >
             <Upload size={14} />
-            Upload Album
+            {t('uploadAlbum')}
           </button>
         </div>
 
@@ -368,7 +441,7 @@ export function App() {
               onClick={() => handleChangeLayout('collector-rack')}
             >
               <Layers size={13} />
-              Collector Rack
+              {t('collectorRack')}
             </button>
             <button
               type="button"
@@ -376,7 +449,7 @@ export function App() {
               onClick={() => handleChangeLayout('front-gallery')}
             >
               <Grid2x2 size={13} />
-              Gallery Wall
+              {t('galleryWall')}
             </button>
             <button
               type="button"
@@ -384,29 +457,40 @@ export function App() {
               onClick={() => handleChangeLayout('turntable-stage')}
             >
               <Disc3 size={13} />
-              Turntable Stage
+              {t('turntableStage')}
             </button>
           </div>
 
           <div className="theme-dots" aria-label="Shelf Material Theme">
-            {THEME_OPTIONS.map((t) => (
+            {themeOptions.map((opt) => (
               <button
-                key={t.id}
+                key={opt.id}
                 type="button"
-                className={`theme-dot ${theme === t.id ? 'active' : ''}`}
-                style={{ background: t.color }}
-                title={t.label}
-                onClick={() => handleChangeTheme(t.id)}
-                aria-label={t.label}
+                className={`theme-dot ${theme === opt.id ? 'active' : ''}`}
+                style={{ background: opt.color }}
+                title={opt.label}
+                onClick={() => handleChangeTheme(opt.id)}
+                aria-label={opt.label}
               />
             ))}
           </div>
 
           <button
             type="button"
+            className="lang-toggle-btn"
+            onClick={toggleLang}
+            title="Switch Language (English / 中文)"
+            aria-label="Switch Language"
+          >
+            <Languages size={13} />
+            <span>{lang === 'en' ? '中文' : 'EN'}</span>
+          </button>
+
+          <button
+            type="button"
             className="icon-btn"
-            title="Reset 3D Camera View"
-            aria-label="Reset 3D Camera View"
+            title={t('resetCamera')}
+            aria-label={t('resetCamera')}
             onClick={() => {
               engineRef.current?.selectAlbum(null);
               engineRef.current?.flyToPreset(layoutMode === 'front-gallery' ? 'gallery' : 'overview');
@@ -419,17 +503,14 @@ export function App() {
 
       {/* Hover Peek Tooltip */}
       {hoveredAlbum && hoveredAlbum.album.id !== selectedAlbum?.id && (
-        <div
-          className="hover-tooltip"
-          style={{ left: `${tooltipX}px`, top: `${tooltipY}px` }}
-        >
+        <div className="hover-tooltip" style={{ left: `${tooltipX}px`, top: `${tooltipY}px` }}>
           <img src={hoveredAlbum.album.coverUrl} alt={hoveredAlbum.album.title} />
           <div>
             <div className="hover-tooltip-title">{hoveredAlbum.album.title}</div>
             <div className="hover-tooltip-sub">
               {hoveredAlbum.album.artist} · {hoveredAlbum.album.year}
             </div>
-            <div className="hover-tooltip-hint">Click to inspect · Double-click to spin</div>
+            <div className="hover-tooltip-hint">{t('hoverHint')}</div>
           </div>
         </div>
       )}
@@ -467,15 +548,29 @@ export function App() {
         onReturnToShelf={() => engineRef.current?.selectAlbum(null)}
       />
 
+      {/* MineRadio-style Synced Floating Lyrics Overlay */}
+      <LyricsOverlay
+        visible={showLyrics && Boolean(playingAlbum)}
+        lyrics={playback.lyrics}
+        currentTime={playback.currentTime}
+        trackTitle={playingAlbum?.tracks[playingTrackIdx]?.title}
+        inspectorOpen={Boolean(selectedAlbum)}
+      />
+
       {/* Bottom Turntable Audio Bar */}
       <TurntableBar
         album={playingAlbum}
         trackIndex={playingTrackIdx}
         isPlaying={playback.isPlaying}
+        loading={playback.loading}
         progress={playback.progress}
         currentTime={playback.currentTime}
         duration={playback.duration}
-        isSynthesized={playback.isSynthesized}
+        streamSource={playback.streamSource}
+        hasLyrics={playback.lyrics.length > 0}
+        showLyrics={showLyrics}
+        playbackMode={playbackMode}
+        statusNotice={playback.statusNotice}
         volume={volume}
         crackleEnabled={crackleEnabled}
         onTogglePlay={() => audioRef.current?.togglePause()}
@@ -486,9 +581,17 @@ export function App() {
         }}
         onNextTrack={() => {
           if (!playingAlbum) return;
-          const next = (playingTrackIdx + 1) % playingAlbum.tracks.length;
+          const next =
+            playbackMode === 'shuffle' && playingAlbum.tracks.length > 1
+              ? Math.floor(Math.random() * playingAlbum.tracks.length)
+              : (playingTrackIdx + 1) % playingAlbum.tracks.length;
           handlePlayAlbum(playingAlbum, next);
         }}
+        onCyclePlaybackMode={() => {
+          const idx = PLAYBACK_MODES.indexOf(playbackMode);
+          setPlaybackMode(PLAYBACK_MODES[(idx + 1) % PLAYBACK_MODES.length]);
+        }}
+        onToggleLyrics={() => setShowLyrics((v) => !v)}
         onSeek={(p) => audioRef.current?.seek(p)}
         onChangeVolume={(v) => {
           setVolume(v);
@@ -511,7 +614,7 @@ export function App() {
           className="hint-chip"
           onClick={() => engineRef.current?.flyToPreset('lower-shelf')}
         >
-          Lower Shelf View
+          {t('lowerShelfView')}
         </button>
         <button
           type="button"
@@ -521,19 +624,22 @@ export function App() {
             setQualityMode(next);
             engineRef.current?.setQualityMode(next);
           }}
-          title="Toggle 3D Render Resolution"
         >
-          <Sparkles size={12} /> {qualityMode === 'ultra' ? 'Ultra PBR' : 'Balanced'}
+          <Sparkles size={12} /> {qualityMode === 'ultra' ? t('ultraPbr') : t('balanced')}
         </button>
-        <button
-          type="button"
-          className="hint-chip"
-          onClick={handleResetDemoShelf}
-          title="Restore Default Curated Collection"
-        >
-          <RotateCcw size={12} /> Reset Curated Set
+        <button type="button" className="hint-chip" onClick={handleResetDemoShelf}>
+          <RotateCcw size={12} /> {t('resetCuratedSet')}
         </button>
       </div>
+
+      {/* NetEase Cloud Music Studio Modal */}
+      <NeteaseModal
+        isOpen={neteaseOpen}
+        userProfile={neteaseProfile}
+        onProfileChange={setNeteaseProfile}
+        onAddAlbums={handleAddNeteaseAlbums}
+        onClose={() => setNeteaseOpen(false)}
+      />
 
       {/* Dual-mode Search Modal */}
       <SearchModal
@@ -574,7 +680,7 @@ export function App() {
       {isViewportDragging && (
         <div className="viewport-drop-overlay">
           <Upload size={44} />
-          <h3>Drop album cover art to press onto a 3D vinyl record</h3>
+          <h3>{t('dropCoverCue')}</h3>
         </div>
       )}
     </div>
