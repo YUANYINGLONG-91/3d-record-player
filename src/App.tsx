@@ -7,11 +7,12 @@ import {
   Layers,
   RotateCcw,
   Search,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import type { AlbumRecord, ShelfLayoutMode, ShelfMaterialTheme } from './types/album';
 import { CURATED_ALBUMS } from './data/curatedAlbums';
-import { VinylShelfEngine } from './three/VinylShelfEngine';
+import { VinylShelfEngine, type RenderQualityMode } from './three/VinylShelfEngine';
 import { VinylAudioEngine, type PlaybackSnapshot } from './audio/VinylAudioEngine';
 import {
   compressImageFileToDataUrl,
@@ -42,6 +43,7 @@ export function App() {
 
   const [theme, setTheme] = useState<ShelfMaterialTheme>('walnut-brass');
   const [layoutMode, setLayoutMode] = useState<ShelfLayoutMode>('collector-rack');
+  const [qualityMode, setQualityMode] = useState<RenderQualityMode>('ultra');
 
   const [selectedAlbum, setSelectedAlbum] = useState<AlbumRecord | null>(null);
   const [hoveredAlbum, setHoveredAlbum] = useState<{
@@ -75,6 +77,7 @@ export function App() {
   const [crackleEnabled, setCrackleEnabled] = useState(true);
 
   const playAlbumRef = useRef<(album: AlbumRecord, trackIdx?: number) => void>(() => {});
+  const toggleTurntableRef = useRef<() => void>(() => {});
 
   const handlePlayAlbum = useCallback((album: AlbumRecord, trackIdx = 0) => {
     setPlayingAlbum(album);
@@ -84,6 +87,14 @@ export function App() {
   }, []);
 
   playAlbumRef.current = handlePlayAlbum;
+  toggleTurntableRef.current = () => {
+    if (playingAlbum) {
+      audioRef.current?.togglePause();
+    } else {
+      const target = selectedAlbum ?? albums[0];
+      if (target) handlePlayAlbum(target, 0);
+    }
+  };
 
   // Boot storage + Three.js engine + Audio engine
   useEffect(() => {
@@ -119,6 +130,14 @@ export function App() {
         onPlayAlbum: (album) => {
           if (!active) return;
           playAlbumRef.current(album, 0);
+        },
+        onToggleTurntable: () => {
+          if (!active) return;
+          toggleTurntableRef.current();
+        },
+        onInspectPullChange: (amount) => {
+          if (!active) return;
+          setVinylPull(amount);
         },
       });
       engineRef.current = engine;
@@ -502,6 +521,18 @@ export function App() {
         <button
           type="button"
           className="hint-chip"
+          onClick={() => {
+            const next: RenderQualityMode = qualityMode === 'ultra' ? 'balanced' : 'ultra';
+            setQualityMode(next);
+            engineRef.current?.setQualityMode(next);
+          }}
+          title="切换 3D 渲染分辨率档位"
+        >
+          <Sparkles size={12} /> {qualityMode === 'ultra' ? '高精画质' : '流畅节能'}
+        </button>
+        <button
+          type="button"
+          className="hint-chip"
           onClick={handleResetDemoShelf}
           title="恢复默认典藏黑胶唱片库"
         >
@@ -520,6 +551,10 @@ export function App() {
         }}
         onSelectShelfAlbum={(album) => {
           engineRef.current?.selectAlbum(album.id);
+        }}
+        onPlayShelfAlbum={(album) => {
+          engineRef.current?.selectAlbum(album.id);
+          handlePlayAlbum(album, 0);
         }}
         onShelfHighlightChange={(ids) => {
           engineRef.current?.setSearchMatches(ids);

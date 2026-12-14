@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Disc3, Globe, Library, Loader2, Plus, Search, Sparkles, X } from 'lucide-react';
+import { Disc3, Globe, Library, Loader2, Play, Plus, Search, Sparkles, X } from 'lucide-react';
 import type { AlbumRecord, OnlineAlbumResult, VinylFinish } from '../types/album';
 import { fetchOnlineAlbumDetails, searchOnlineAlbums } from '../services/albumSearchService';
 
@@ -10,6 +10,7 @@ interface SearchModalProps {
   shelfAlbums: AlbumRecord[];
   onClose: () => void;
   onSelectShelfAlbum: (album: AlbumRecord) => void;
+  onPlayShelfAlbum?: (album: AlbumRecord) => void;
   onShelfHighlightChange: (matchedIds: string[] | null) => void;
   onAddOnlineAlbum: (album: AlbumRecord) => void;
 }
@@ -32,11 +33,13 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   shelfAlbums,
   onClose,
   onSelectShelfAlbum,
+  onPlayShelfAlbum,
   onShelfHighlightChange,
   onAddOnlineAlbum,
 }) => {
   const [tab, setTab] = useState<'shelf' | 'online'>(initialTab);
   const [query, setQuery] = useState(initialQuery);
+  const [selectedGenre, setSelectedGenre] = useState<string>('ALL');
   const [onlineLoading, setOnlineLoading] = useState(false);
   const [onlineError, setOnlineError] = useState('');
   const [providerLabel, setProviderLabel] = useState('');
@@ -53,10 +56,21 @@ export const SearchModal: React.FC<SearchModalProps> = ({
     }
   }, [isOpen, initialTab, initialQuery]);
 
+  const availableGenres = useMemo(() => {
+    const set = new Set<string>();
+    for (const a of shelfAlbums) {
+      if (a.genre) set.add(a.genre.split('/')[0].trim());
+    }
+    return ['ALL', ...Array.from(set).slice(0, 8)];
+  }, [shelfAlbums]);
+
   const shelfMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return shelfAlbums;
     return shelfAlbums.filter((a) => {
+      if (selectedGenre !== 'ALL' && !a.genre.toLowerCase().includes(selectedGenre.toLowerCase())) {
+        return false;
+      }
+      if (!q) return true;
       const hay = [
         a.title,
         a.artist,
@@ -70,19 +84,19 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [shelfAlbums, query]);
+  }, [shelfAlbums, query, selectedGenre]);
 
   useEffect(() => {
     if (!isOpen || tab !== 'shelf') {
       onShelfHighlightChange(null);
       return;
     }
-    if (!query.trim()) {
+    if (!query.trim() && selectedGenre === 'ALL') {
       onShelfHighlightChange(null);
     } else {
       onShelfHighlightChange(shelfMatches.map((a) => a.id));
     }
-  }, [isOpen, tab, query, shelfMatches, onShelfHighlightChange]);
+  }, [isOpen, tab, query, selectedGenre, shelfMatches, onShelfHighlightChange]);
 
   const runOnlineSearch = async (term: string) => {
     const clean = term.trim();
@@ -196,34 +210,61 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
         {tab === 'shelf' ? (
           <div className="search-results-body">
+            <div className="hot-chips">
+              {availableGenres.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  className={`chip-btn ${selectedGenre === g ? 'active-chip' : ''}`}
+                  onClick={() => setSelectedGenre(g)}
+                >
+                  {g === 'ALL' ? '全部流派' : g}
+                </button>
+              ))}
+            </div>
             <div className="search-meta-bar">
               <span>
-                {query.trim()
+                {query.trim() || selectedGenre !== 'ALL'
                   ? `架上匹配 ${shelfMatches.length} 张唱片（已在 3D 唱片架上高亮突出）`
                   : '展示全部架上藏品 — 点击直接滑出黑胶并拉近镜头'}
               </span>
             </div>
             <div className="shelf-search-grid">
               {shelfMatches.map((album) => (
-                <button
-                  type="button"
-                  key={album.id}
-                  className="shelf-result-card"
-                  onClick={() => {
-                    onSelectShelfAlbum(album);
-                    onClose();
-                  }}
-                >
-                  <img src={album.coverUrl} alt={album.title} />
-                  <div className="shelf-result-info">
-                    <div className="result-title">{album.title}</div>
-                    <div className="result-artist">{album.artist}</div>
-                    <div className="result-tags">
-                      <span>{album.year}</span>
-                      <span>{album.genre}</span>
+                <div key={album.id} className="shelf-result-card-wrap">
+                  <button
+                    type="button"
+                    className="shelf-result-card"
+                    onClick={() => {
+                      onSelectShelfAlbum(album);
+                      onClose();
+                    }}
+                  >
+                    <img src={album.coverUrl} alt={album.title} />
+                    <div className="shelf-result-info">
+                      <div className="result-title">{album.title}</div>
+                      <div className="result-artist">{album.artist}</div>
+                      <div className="result-tags">
+                        <span>{album.year}</span>
+                        <span>{album.genre}</span>
+                      </div>
                     </div>
-                  </div>
-                </button>
+                  </button>
+                  {onPlayShelfAlbum && (
+                    <button
+                      type="button"
+                      className="quick-play-card-btn"
+                      title="直接放到唱机播放"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onPlayShelfAlbum(album);
+                        onClose();
+                      }}
+                    >
+                      <Play size={13} />
+                    </button>
+                  )}
+                </div>
               ))}
               {shelfMatches.length === 0 && (
                 <div className="empty-state">
