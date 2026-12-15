@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Camera,
-  CloudRain,
   Disc3,
   Grid2x2,
   Languages,
@@ -14,15 +13,12 @@ import {
   Share2,
   Sparkles,
   Square,
-  Sun,
   Upload,
-  Volume2,
-  VolumeX,
   X,
-  Zap,
 } from 'lucide-react';
 import type {
   AlbumRecord,
+  AmbientMixerLevels,
   MusicPlatformId,
   NeteaseUserProfile,
   PlaybackMode,
@@ -60,6 +56,7 @@ import { TurntableBar } from './components/TurntableBar';
 import { MusicAccountsModal } from './components/MusicAccountsModal';
 import { LyricsOverlay } from './components/LyricsOverlay';
 import { SharePosterModal } from './components/SharePosterModal';
+import { SceneStudioPopover } from './components/SceneStudioPopover';
 import { buildAlbumFromLocalAudioFiles, extractDroppedFilesAndFolder } from './utils/localAudioParser';
 
 const PLAYBACK_MODES: PlaybackMode[] = ['sequential', 'repeat-all', 'repeat-one', 'shuffle'];
@@ -74,8 +71,16 @@ export function App() {
   const [loaded, setLoaded] = useState(false);
 
   const [theme, setTheme] = useState<ShelfMaterialTheme>('walnut-brass');
-  const [ambiance, setAmbiance] = useState<RoomAmbianceMode>('golden-studio');
-  const [rainSoundOn, setRainSoundOn] = useState(false);
+  const [ambiance, setAmbiance] = useState<RoomAmbianceMode>('malibu-sunset');
+  const [sceneStudioOpen, setSceneStudioOpen] = useState(false);
+  const [bloomEnabled, setBloomEnabled] = useState(true);
+  const [dustCoverOpen, setDustCoverOpen] = useState(true);
+  const [ambientMixer, setAmbientMixer] = useState<AmbientMixerLevels>({
+    crackle: 0.55,
+    rain: 0,
+    fireplace: 0,
+    ocean: 0,
+  });
   const [layoutMode, setLayoutMode] = useState<ShelfLayoutMode>('collector-rack');
   const [qualityMode, setQualityMode] = useState<RenderQualityMode>('ultra');
 
@@ -459,15 +464,36 @@ export function App() {
   const handleChangeAmbiance = (nextMode: RoomAmbianceMode) => {
     setAmbiance(nextMode);
     engineRef.current?.setAmbiance(nextMode);
-    const shouldRain = nextMode === 'rainy-midnight';
-    setRainSoundOn(shouldRain);
-    audioRef.current?.setRainAmbience(shouldRain);
+    const presetMixer: AmbientMixerLevels =
+      nextMode === 'tokyo-rain'
+        ? { crackle: ambientMixer.crackle, rain: 0.55, fireplace: 0, ocean: 0 }
+        : nextMode === 'nordic-cabin'
+          ? { crackle: ambientMixer.crackle, rain: 0, fireplace: 0.55, ocean: 0 }
+          : nextMode === 'malibu-sunset'
+            ? { crackle: ambientMixer.crackle, rain: 0, fireplace: 0, ocean: 0.35 }
+            : { crackle: ambientMixer.crackle, rain: 0, fireplace: 0, ocean: 0 };
+    setAmbientMixer(presetMixer);
+    audioRef.current?.setAmbientMixer(presetMixer);
   };
 
-  const handleToggleRainSound = () => {
-    const next = !rainSoundOn;
-    setRainSoundOn(next);
-    audioRef.current?.setRainAmbience(next);
+  const handleChangeMixer = (patch: Partial<AmbientMixerLevels>) => {
+    setAmbientMixer((prev) => {
+      const next = { ...prev, ...patch };
+      audioRef.current?.setAmbientMixer(next);
+      return next;
+    });
+  };
+
+  const handleToggleBloom = () => {
+    const next = !bloomEnabled;
+    setBloomEnabled(next);
+    engineRef.current?.setBloomEnabled(next);
+  };
+
+  const handleToggleDustCover = () => {
+    const next = !dustCoverOpen;
+    setDustCoverOpen(next);
+    engineRef.current?.setDustCoverOpen(next);
   };
 
   const handleSaveAlbum = (record: AlbumRecord) => {
@@ -909,54 +935,26 @@ export function App() {
         </button>
       </div>
 
-      {/* Bottom-Right Room Ambiance & Share Poster Controls */}
+      {/* Bottom-Right Visual Scene Studio, 4-Track Mixer & Share Poster */}
       <div className="bottom-right-controls">
-        <div className="ambiance-pill" role="group" aria-label="Room Ambiance">
-          <button
-            type="button"
-            className={`amb-btn ${ambiance === 'golden-studio' ? 'active' : ''}`}
-            onClick={() => handleChangeAmbiance('golden-studio')}
-            title={t('ambianceStudio')}
-          >
-            <Sun size={12} />
-            <span>{t('ambianceStudio')}</span>
-          </button>
-          <button
-            type="button"
-            className={`amb-btn rain ${ambiance === 'rainy-midnight' ? 'active' : ''}`}
-            onClick={() => handleChangeAmbiance('rainy-midnight')}
-            title={t('ambianceRain')}
-          >
-            <CloudRain size={12} />
-            <span>{t('ambianceRain')}</span>
-          </button>
-          <button
-            type="button"
-            className={`amb-btn neon ${ambiance === 'neon-vinyl-bar' ? 'active' : ''}`}
-            onClick={() => handleChangeAmbiance('neon-vinyl-bar')}
-            title={t('ambianceNeon')}
-          >
-            <Zap size={12} />
-            <span>{t('ambianceNeon')}</span>
-          </button>
-        </div>
-
         <div className="bottom-right-action-row">
-          {(ambiance === 'rainy-midnight' || rainSoundOn) && (
-            <button
-              type="button"
-              className={`hint-chip rain-sound-chip ${rainSoundOn ? 'active' : ''}`}
-              onClick={handleToggleRainSound}
-              title={t('rainSound')}
-            >
-              {rainSoundOn ? <Volume2 size={12} /> : <VolumeX size={12} />}
-              <span>{t('rainSound')}</span>
-            </button>
-          )}
+          <SceneStudioPopover
+            isOpen={sceneStudioOpen}
+            onToggleOpen={() => setSceneStudioOpen((v) => !v)}
+            scene={ambiance}
+            onSelectScene={handleChangeAmbiance}
+            mixer={ambientMixer}
+            onChangeMixer={handleChangeMixer}
+            bloomEnabled={bloomEnabled}
+            onToggleBloom={handleToggleBloom}
+            dustCoverOpen={dustCoverOpen}
+            onToggleDustCover={handleToggleDustCover}
+          />
           <button
             type="button"
             className="hint-chip share-poster-chip"
             onClick={() => {
+              setSceneStudioOpen(false);
               engineRef.current?.selectAlbum(null);
               setPosterOpen(true);
             }}

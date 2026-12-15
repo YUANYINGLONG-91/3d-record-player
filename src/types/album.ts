@@ -12,7 +12,19 @@ export type ShelfMaterialTheme = 'walnut-brass' | 'obsidian-steel' | 'birch-silv
 
 export type ShelfLayoutMode = 'collector-rack' | 'front-gallery' | 'turntable-stage';
 
-export type RoomAmbianceMode = 'golden-studio' | 'rainy-midnight' | 'neon-vinyl-bar';
+export type RoomAmbianceMode =
+  | 'tokyo-rain'
+  | 'malibu-sunset'
+  | 'nordic-cabin'
+  | 'kyoto-sunny'
+  | 'neon-bar';
+
+export interface AmbientMixerLevels {
+  crackle: number; // 0..1
+  rain: number; // 0..1
+  fireplace: number; // 0..1
+  ocean: number; // 0..1
+}
 
 export type PlaybackMode = 'sequential' | 'repeat-all' | 'repeat-one' | 'shuffle';
 

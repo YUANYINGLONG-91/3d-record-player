@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { AlbumRecord, RoomAmbianceMode, ShelfLayoutMode, ShelfMaterialTheme } from '../types/album';
 import { SHELF_METRICS, ShelfEnvironmentBuilder } from './ShelfBuilder';
 import { TurntableModel } from './TurntableModel';
@@ -23,6 +27,9 @@ export class VinylShelfEngine {
   private callbacks: EngineCallbacks;
 
   private renderer: THREE.WebGLRenderer;
+  private composer: EffectComposer;
+  private bloomPass: UnrealBloomPass;
+  private bloomEnabled = true;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
@@ -37,7 +44,7 @@ export class VinylShelfEngine {
 
   private layoutMode: ShelfLayoutMode = 'collector-rack';
   private theme: ShelfMaterialTheme = 'walnut-brass';
-  private ambiance: RoomAmbianceMode = 'golden-studio';
+  private ambiance: RoomAmbianceMode = 'malibu-sunset';
   private qualityMode: RenderQualityMode = 'ultra';
   private hemiLight!: THREE.HemisphereLight;
   private keyLight!: THREE.DirectionalLight;
@@ -58,8 +65,8 @@ export class VinylShelfEngine {
 
   // Camera transition state
   private cameraAnimating = false;
-  private camTargetPos = new THREE.Vector3(0.0, 2.94, 7.82);
-  private camTargetLook = new THREE.Vector3(0, 2.08, -0.08);
+  private camTargetPos = new THREE.Vector3(0.0, 2.86, 8.38);
+  private camTargetLook = new THREE.Vector3(0, 2.22, -0.1);
 
   // Pointer & raycaster
   private raycaster = new THREE.Raycaster();
@@ -88,13 +95,13 @@ export class VinylShelfEngine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
+    this.renderer.toneMappingExposure = 0.96;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#0e0c0a');
-    this.scene.fog = new THREE.Fog('#0e0c0a', 11, 24);
+    this.scene.background = new THREE.Color('#0c0a08');
+    this.scene.fog = new THREE.Fog('#0c0a08', 16, 36);
 
     this.camera = new THREE.PerspectiveCamera(40, width / height, 0.08, 60);
     this.camera.position.copy(this.camTargetPos);
@@ -120,7 +127,7 @@ export class VinylShelfEngine {
     const envScene = new RoomEnvironment();
     const warmBox = new THREE.Mesh(
       new THREE.PlaneGeometry(8, 3),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2dc').multiplyScalar(2.4), side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2dc').multiplyScalar(1.05), side: THREE.DoubleSide })
     );
     warmBox.position.set(2.5, 6.5, 4.5);
     warmBox.lookAt(0, 1.5, 0);
@@ -128,7 +135,7 @@ export class VinylShelfEngine {
 
     const coolRim = new THREE.Mesh(
       new THREE.PlaneGeometry(6, 2.5),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color('#b6d6ff').multiplyScalar(1.8), side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: new THREE.Color('#b6d6ff').multiplyScalar(0.95), side: THREE.DoubleSide })
     );
     coolRim.position.set(-5.5, 4.5, 2.0);
     coolRim.lookAt(0, 1.5, 0);
@@ -137,7 +144,7 @@ export class VinylShelfEngine {
     this.envRT = this.pmremGenerator.fromScene(envScene, 0.04);
     envScene.dispose();
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.92;
+    this.scene.environmentIntensity = 0.72;
 
     this.setupLighting();
 
@@ -148,6 +155,20 @@ export class VinylShelfEngine {
     this.turntable.root.position.copy(SHELF_METRICS.turntablePos);
     this.scene.add(this.turntable.root);
 
+    // True HDR Multisampled Selective Bloom Pipeline:
+    // HalfFloatType preserves >1.0 HDR luminance so threshold 1.16 ONLY blooms true emissives
+    // (vacuum tube filaments, Nixie digits, sunset sun core, neon tubes, lamp bulb) while white covers stay razor sharp!
+    const composerRT = new THREE.WebGLRenderTarget(width, height, {
+      type: THREE.HalfFloatType,
+      samples: 4,
+    });
+    this.composer = new EffectComposer(this.renderer, composerRT);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.24, 0.42, 1.16);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+
+    this.setAmbiance(this.ambiance);
     this.rebuildHitTargets();
     this.bindEvents();
     this.exposeDebugHook();
@@ -207,47 +228,93 @@ export class VinylShelfEngine {
     this.ambiance = mode;
     this.shelfBuilder.setAmbiance(mode);
 
-    if (mode === 'rainy-midnight') {
-      this.scene.background = new THREE.Color('#050914');
-      this.scene.fog = new THREE.Fog('#050914', 9.5, 20);
-      this.hemiLight.color.set('#5e8ef7');
-      this.hemiLight.groundColor.set('#0c111e');
-      this.hemiLight.intensity = 0.48;
-      this.keyLight.color.set('#6da2ff');
-      this.keyLight.intensity = 1.25;
-      this.rimLight.color.set('#2563eb');
-      this.rimLight.intensity = 2.35;
-      this.stageLight.color.set('#ffae52');
-      this.stageLight.intensity = 2.35;
-    } else if (mode === 'neon-vinyl-bar') {
-      this.scene.background = new THREE.Color('#0b0416');
-      this.scene.fog = new THREE.Fog('#0b0416', 9.5, 20);
-      this.hemiLight.color.set('#c084fc');
-      this.hemiLight.groundColor.set('#091326');
-      this.hemiLight.intensity = 0.52;
-      this.keyLight.color.set('#f0abfc');
-      this.keyLight.intensity = 1.75;
-      this.rimLight.color.set('#06b6d4');
-      this.rimLight.intensity = 2.65;
-      this.stageLight.color.set('#e879f9');
-      this.stageLight.intensity = 2.15;
-    } else {
-      this.scene.background = new THREE.Color('#0e0c0a');
-      this.scene.fog = new THREE.Fog('#0e0c0a', 11, 24);
-      this.hemiLight.color.set('#fff2df');
-      this.hemiLight.groundColor.set('#1e1b18');
-      this.hemiLight.intensity = 0.44;
-      this.keyLight.color.set('#fff4e4');
-      this.keyLight.intensity = 2.15;
-      this.rimLight.color.set('#9bc4ff');
+    if (mode === 'tokyo-rain') {
+      this.scene.background = new THREE.Color('#050811');
+      this.scene.fog = new THREE.Fog('#050811', 16, 36);
+      this.renderer.toneMappingExposure = 0.94;
+      this.hemiLight.color.set('#6288d8');
+      this.hemiLight.groundColor.set('#120e14');
+      this.hemiLight.intensity = 0.34;
+      this.keyLight.color.set('#8db4ff');
+      this.keyLight.intensity = 1.05;
+      this.rimLight.color.set('#3b82f6');
+      this.rimLight.intensity = 1.45;
+      this.stageLight.color.set('#ffba6b');
+      this.stageLight.intensity = 1.65;
+      this.bloomPass.strength = 0.28;
+    } else if (mode === 'malibu-sunset') {
+      this.scene.background = new THREE.Color('#100a08');
+      this.scene.fog = new THREE.Fog('#100a08', 16, 38);
+      this.renderer.toneMappingExposure = 0.96;
+      this.hemiLight.color.set('#ffd9b0');
+      this.hemiLight.groundColor.set('#1c1310');
+      this.hemiLight.intensity = 0.38;
+      this.keyLight.color.set('#ffd2a0');
+      this.keyLight.intensity = 1.55;
+      this.rimLight.color.set('#ff8854');
       this.rimLight.intensity = 0.92;
-      this.stageLight.color.set('#ffdfb8');
-      this.stageLight.intensity = 1.75;
+      this.stageLight.color.set('#ffd8a8');
+      this.stageLight.intensity = 1.38;
+      this.bloomPass.strength = 0.24;
+    } else if (mode === 'nordic-cabin') {
+      this.scene.background = new THREE.Color('#060a14');
+      this.scene.fog = new THREE.Fog('#060a14', 16, 36);
+      this.renderer.toneMappingExposure = 0.95;
+      this.hemiLight.color.set('#739be0');
+      this.hemiLight.groundColor.set('#22120b');
+      this.hemiLight.intensity = 0.34;
+      this.keyLight.color.set('#a8c8ff');
+      this.keyLight.intensity = 1.08;
+      this.rimLight.color.set('#ff7a30');
+      this.rimLight.intensity = 1.45;
+      this.stageLight.color.set('#ffbe78');
+      this.stageLight.intensity = 1.5;
+      this.bloomPass.strength = 0.26;
+    } else if (mode === 'kyoto-sunny') {
+      this.scene.background = new THREE.Color('#161411');
+      this.scene.fog = new THREE.Fog('#161411', 18, 40);
+      this.renderer.toneMappingExposure = 0.98;
+      this.hemiLight.color.set('#fff9ec');
+      this.hemiLight.groundColor.set('#241f19');
+      this.hemiLight.intensity = 0.52;
+      this.keyLight.color.set('#fff4dc');
+      this.keyLight.intensity = 1.75;
+      this.rimLight.color.set('#a2d9c6');
+      this.rimLight.intensity = 0.78;
+      this.stageLight.color.set('#ffebd0');
+      this.stageLight.intensity = 1.2;
+      this.bloomPass.strength = 0.18;
+    } else {
+      this.scene.background = new THREE.Color('#090412');
+      this.scene.fog = new THREE.Fog('#090412', 16, 36);
+      this.renderer.toneMappingExposure = 0.94;
+      this.hemiLight.color.set('#b47cf8');
+      this.hemiLight.groundColor.set('#091120');
+      this.hemiLight.intensity = 0.36;
+      this.keyLight.color.set('#eab0ff');
+      this.keyLight.intensity = 1.25;
+      this.rimLight.color.set('#22d3ee');
+      this.rimLight.intensity = 1.75;
+      this.stageLight.color.set('#e899fa');
+      this.stageLight.intensity = 1.45;
+      this.bloomPass.strength = 0.34;
     }
   }
 
+  public setBloomEnabled(enabled: boolean): void {
+    this.bloomEnabled = enabled;
+  }
+
+  public setDustCoverOpen(open: boolean): void {
+    this.turntable.setDustCoverOpen(open);
+  }
+
   public captureSnapshotDataUrl(): string {
-    this.renderer.render(this.scene, this.camera);
+    if (this.bloomEnabled && this.qualityMode === 'ultra') {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
     return this.renderer.domElement.toDataURL('image/png');
   }
 
@@ -275,6 +342,8 @@ export class VinylShelfEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.composer?.setSize(w, h);
+    this.bloomPass?.resolution.set(w, h);
   };
 
   private updatePointerNDC(e: PointerEvent | MouseEvent): void {
@@ -539,8 +608,8 @@ export class VinylShelfEngine {
         break;
       case 'overview':
       default:
-        this.camTargetPos.set(0.0, 2.94, 7.82);
-        this.camTargetLook.set(0, 2.08, -0.08);
+        this.camTargetPos.set(0.0, 2.86, 8.38);
+        this.camTargetLook.set(0, 2.22, -0.1);
         break;
     }
   }
@@ -799,7 +868,7 @@ export class VinylShelfEngine {
 
       this.controls.update();
       this.turntable.update(dt, this.isPlaying, this.trackProgress);
-      this.shelfBuilder.setAudioEnergy(this.isPlaying && this.energyProvider ? this.energyProvider() : 0);
+      this.shelfBuilder.setAudioEnergy(this.isPlaying && this.energyProvider ? this.energyProvider() : 0, dt);
 
       if (this.playingId) {
         const playingAsm = this.assemblies.get(this.playingId);
@@ -813,7 +882,11 @@ export class VinylShelfEngine {
         asm.update(dt, 13.0, spin);
       }
 
-      this.renderer.render(this.scene, this.camera);
+      if (this.bloomEnabled && this.qualityMode === 'ultra') {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
     };
 
     this.rafId = requestAnimationFrame(tick);
@@ -837,6 +910,7 @@ export class VinylShelfEngine {
     this.assemblies.clear();
     this.hitTargetsCache = [];
     this.controls.dispose();
+    this.composer.dispose();
     this.envRT.dispose();
     this.pmremGenerator.dispose();
     this.renderer.dispose();

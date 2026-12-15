@@ -1,4 +1,4 @@
-import type { AlbumRecord, LyricLine, TrackItem } from '../types/album';
+import type { AlbumRecord, AmbientMixerLevels, LyricLine, TrackItem } from '../types/album';
 import { fetchNeteaseLyrics, resolveNeteaseSongUrl } from '../services/neteaseService';
 import { fetchQqLyrics, resolveQqSongUrl } from '../services/qqMusicService';
 
@@ -29,7 +29,12 @@ export class VinylAudioEngine {
   private crackleGain: GainNode | null = null;
   private rainSource: AudioBufferSourceNode | null = null;
   private rainGain: GainNode | null = null;
-  private rainVolume = 0.38;
+  private fireSource: AudioBufferSourceNode | null = null;
+  private fireGain: GainNode | null = null;
+  private oceanSource: AudioBufferSourceNode | null = null;
+  private oceanGain: GainNode | null = null;
+  private oceanLfo: OscillatorNode | null = null;
+  private ambientLevels: AmbientMixerLevels = { crackle: 0.55, rain: 0, fireplace: 0, ocean: 0 };
   private synthGain: GainNode | null = null;
   private synthOscs: OscillatorNode[] = [];
   private synthInterval = 0;
@@ -104,7 +109,7 @@ export class VinylAudioEngine {
     }
     if (this.crackleGain) {
       this.crackleGain.gain.setTargetAtTime(
-        this.crackleEnabled && this.isPlaying ? this.volume * 0.075 : 0,
+        this.crackleEnabled && this.isPlaying ? this.volume * 0.095 * this.ambientLevels.crackle : 0,
         this.ctx?.currentTime ?? 0,
         0.05
       );
@@ -115,44 +120,56 @@ export class VinylAudioEngine {
     this.crackleEnabled = enabled;
     if (this.crackleGain && this.ctx) {
       this.crackleGain.gain.setTargetAtTime(
-        enabled && this.isPlaying ? this.volume * 0.075 : 0,
+        enabled && this.isPlaying ? this.volume * 0.095 * this.ambientLevels.crackle : 0,
         this.ctx.currentTime,
         0.06
       );
     }
   }
 
-  public setRainAmbience(enabled: boolean, level?: number): void {
-    if (typeof level === 'number') {
-      this.rainVolume = Math.max(0, Math.min(1, level));
+  public setAmbientMixer(levels: Partial<AmbientMixerLevels>): void {
+    this.ambientLevels = { ...this.ambientLevels, ...levels };
+
+    // Crackle level
+    if (this.crackleGain && this.ctx) {
+      this.crackleGain.gain.setTargetAtTime(
+        this.crackleEnabled && this.isPlaying ? this.volume * 0.095 * this.ambientLevels.crackle : 0,
+        this.ctx.currentTime,
+        0.08
+      );
     }
-    if (enabled) {
-      this.startRainAmbience();
-    } else {
-      this.stopRainAmbience();
-    }
+
+    // Rain channel
+    if (this.ambientLevels.rain > 0.01) this.startRainAmbience(this.ambientLevels.rain);
+    else this.stopRainAmbience();
+
+    // Fireplace hearth crackle channel
+    if (this.ambientLevels.fireplace > 0.01) this.startFireplaceAmbience(this.ambientLevels.fireplace);
+    else this.stopFireplaceAmbience();
+
+    // Ocean surf waves channel
+    if (this.ambientLevels.ocean > 0.01) this.startOceanAmbience(this.ambientLevels.ocean);
+    else this.stopOceanAmbience();
   }
 
-  private startRainAmbience(): void {
+  public setRainAmbience(enabled: boolean, level?: number): void {
+    const target = enabled ? (typeof level === 'number' ? level : Math.max(0.45, this.ambientLevels.rain || 0.45)) : 0;
+    this.setAmbientMixer({ rain: target });
+  }
+
+  private startRainAmbience(level: number): void {
     try {
       const ctx = this.ensureContext();
       if (this.rainSource && this.rainGain) {
-        this.rainGain.gain.setTargetAtTime(this.rainVolume * 0.24, ctx.currentTime, 0.25);
+        this.rainGain.gain.setTargetAtTime(level * 0.28, ctx.currentTime, 0.25);
         return;
       }
 
-      // 4-second seamless stereo rain ambience buffer (warm pink noise + soft window raindrop patters)
       const length = ctx.sampleRate * 4;
       const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
       for (let ch = 0; ch < 2; ch++) {
         const out = buffer.getChannelData(ch);
-        let b0 = 0;
-        let b1 = 0;
-        let b2 = 0;
-        let b3 = 0;
-        let b4 = 0;
-        let b5 = 0;
-        let b6 = 0;
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
         for (let i = 0; i < length; i++) {
           const white = Math.random() * 2 - 1;
           b0 = 0.99886 * b0 + white * 0.0555179;
@@ -161,10 +178,10 @@ export class VinylAudioEngine {
           b3 = 0.86650 * b3 + white * 0.3104856;
           b4 = 0.55000 * b4 + white * 0.5329522;
           b5 = -0.7616 * b5 - white * 0.0168980;
-          const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+          const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.048;
           b6 = white * 0.115926;
 
-          const drop = Math.random() < 0.00028 ? (Math.random() * 2 - 1) * 0.24 : 0;
+          const drop = Math.random() < 0.00032 ? (Math.random() * 2 - 1) * 0.28 : 0;
           const edge = Math.min(1, i / 2048, (length - 1 - i) / 2048);
           out[i] = (pink + drop) * edge;
         }
@@ -176,16 +193,14 @@ export class VinylAudioEngine {
 
       const lowpass = ctx.createBiquadFilter();
       lowpass.type = 'lowpass';
-      lowpass.frequency.value = 1650;
-      lowpass.Q.value = 0.5;
-
+      lowpass.frequency.value = 1750;
       const highpass = ctx.createBiquadFilter();
       highpass.type = 'highpass';
-      highpass.frequency.value = 180;
+      highpass.frequency.value = 170;
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(this.rainVolume * 0.24, ctx.currentTime + 0.55);
+      gain.gain.linearRampToValueAtTime(level * 0.28, ctx.currentTime + 0.55);
 
       src.connect(highpass);
       highpass.connect(lowpass);
@@ -196,7 +211,7 @@ export class VinylAudioEngine {
       this.rainSource = src;
       this.rainGain = gain;
     } catch {
-      // Ignore if AudioContext cannot start before user gesture
+      // ignore before gesture
     }
   }
 
@@ -204,21 +219,148 @@ export class VinylAudioEngine {
     if (this.rainGain && this.ctx) {
       try {
         this.rainGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.15);
-      } catch {
-        // ignore
-      }
+      } catch { /* ignore */ }
     }
     const oldSrc = this.rainSource;
     this.rainSource = null;
     this.rainGain = null;
     if (oldSrc) {
       setTimeout(() => {
-        try {
-          oldSrc.stop();
-          oldSrc.disconnect();
-        } catch {
-          // ignore
+        try { oldSrc.stop(); oldSrc.disconnect(); } catch { /* ignore */ }
+      }, 260);
+    }
+  }
+
+  private startFireplaceAmbience(level: number): void {
+    try {
+      const ctx = this.ensureContext();
+      if (this.fireSource && this.fireGain) {
+        this.fireGain.gain.setTargetAtTime(level * 0.34, ctx.currentTime, 0.25);
+        return;
+      }
+
+      // Warm brownian hearth roar + crisp organic pine-wood ember crackles
+      const length = ctx.sampleRate * 4;
+      const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const out = buffer.getChannelData(ch);
+        let brown = 0;
+        let popDecay = 0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          brown = (brown + 0.018 * white) / 1.018;
+          if (Math.random() < 0.00042) {
+            popDecay = (0.4 + Math.random() * 0.6) * (Math.random() < 0.5 ? 1 : -1);
+          }
+          popDecay *= 0.94;
+          const edge = Math.min(1, i / 2048, (length - 1 - i) / 2048);
+          out[i] = (brown * 0.55 + popDecay * 0.32) * edge;
         }
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.value = 1100;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(level * 0.34, ctx.currentTime + 0.55);
+
+      src.connect(lowpass);
+      lowpass.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+
+      this.fireSource = src;
+      this.fireGain = gain;
+    } catch { /* ignore */ }
+  }
+
+  private stopFireplaceAmbience(): void {
+    if (this.fireGain && this.ctx) {
+      try { this.fireGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.15); } catch { /* ignore */ }
+    }
+    const oldSrc = this.fireSource;
+    this.fireSource = null;
+    this.fireGain = null;
+    if (oldSrc) {
+      setTimeout(() => {
+        try { oldSrc.stop(); oldSrc.disconnect(); } catch { /* ignore */ }
+      }, 260);
+    }
+  }
+
+  private startOceanAmbience(level: number): void {
+    try {
+      const ctx = this.ensureContext();
+      if (this.oceanSource && this.oceanGain) {
+        this.oceanGain.gain.setTargetAtTime(level * 0.26, ctx.currentTime, 0.25);
+        return;
+      }
+
+      // Soft rolling stereo ocean surf modulated by a slow 0.11 Hz wave LFO
+      const length = ctx.sampleRate * 5;
+      const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const out = buffer.getChannelData(ch);
+        let lp = 0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          lp = lp * 0.96 + white * 0.04;
+          const edge = Math.min(1, i / 4096, (length - 1 - i) / 4096);
+          out[i] = lp * 0.9 * edge;
+        }
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 520;
+
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.12;
+      const lfoDepth = ctx.createGain();
+      lfoDepth.gain.value = 320;
+      lfo.connect(lfoDepth);
+      lfoDepth.connect(filter.frequency);
+      lfo.start();
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(level * 0.26, ctx.currentTime + 0.7);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+
+      this.oceanSource = src;
+      this.oceanGain = gain;
+      this.oceanLfo = lfo;
+    } catch { /* ignore */ }
+  }
+
+  private stopOceanAmbience(): void {
+    if (this.oceanGain && this.ctx) {
+      try { this.oceanGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.15); } catch { /* ignore */ }
+    }
+    const oldSrc = this.oceanSource;
+    const oldLfo = this.oceanLfo;
+    this.oceanSource = null;
+    this.oceanGain = null;
+    this.oceanLfo = null;
+    if (oldSrc || oldLfo) {
+      setTimeout(() => {
+        try { oldSrc?.stop(); oldSrc?.disconnect(); } catch { /* ignore */ }
+        try { oldLfo?.stop(); oldLfo?.disconnect(); } catch { /* ignore */ }
       }, 260);
     }
   }
@@ -544,6 +686,8 @@ export class VinylAudioEngine {
   public dispose(): void {
     this.stop(false);
     this.stopRainAmbience();
+    this.stopFireplaceAmbience();
+    this.stopOceanAmbience();
     if (this.ctx) {
       void this.ctx.close();
       this.ctx = null;

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { RoomAmbianceMode, ShelfMaterialTheme } from '../types/album';
 import { getBrushedMetalTextures, getWoodTextures } from './ProceduralTextures';
+import { WindowDiorama } from './WindowDiorama';
+import { RoomPropsBuilder } from './RoomPropsBuilder';
 
 export interface ShelfLayoutMetrics {
   totalWidth: number;
@@ -225,11 +227,9 @@ export class ShelfEnvironmentBuilder {
   private wooferCones: THREE.Mesh[] = [];
   private dustPoints: THREE.Points | null = null;
   private dustBaseY: Float32Array | null = null;
-  private rainLines: THREE.LineSegments | null = null;
-  private rainSpeeds: Float32Array | null = null;
-  private neonBarMesh: THREE.Mesh | null = null;
-  private neonLight: THREE.PointLight | null = null;
-  private ambiance: RoomAmbianceMode = 'golden-studio';
+  private windowDiorama!: WindowDiorama;
+  private roomProps!: RoomPropsBuilder;
+  private ambiance: RoomAmbianceMode = 'malibu-sunset';
   private currentTheme: ShelfMaterialTheme = 'walnut-brass';
 
   constructor(theme: ShelfMaterialTheme) {
@@ -309,19 +309,30 @@ export class ShelfEnvironmentBuilder {
     });
 
     this.buildArchitectureRoom();
+    this.windowDiorama = new WindowDiorama(this.woodMat, this.darkSteelMat, this.metalAccentMat);
+    this.root.add(this.windowDiorama.root);
+
     this.buildRecordCredenza();
     this.buildWallGalleryLedge();
-    this.buildTubeAmplifier(0.78, SHELF_METRICS.credenzaTopY, 0.06);
-    this.buildHeadphoneStand(2.16, SHELF_METRICS.credenzaTopY, 0.08);
-    this.buildVinylBrush(-1.04, SHELF_METRICS.credenzaTopY, 0.4);
+    this.buildTubeAmplifier(0.58, SHELF_METRICS.credenzaTopY, 0.04);
+    this.buildHeadphoneStand(2.26, SHELF_METRICS.credenzaTopY, 0.08);
+    this.buildVinylBrush(2.18, SHELF_METRICS.credenzaTopY, 0.44);
     this.buildMonitorSpeaker(-3.52, -0.02, 0.18);
     this.buildMonitorSpeaker(3.52, -0.02, -0.18);
     this.buildSpeakerCables();
     this.buildAmbientDustMotes();
-    this.buildAmbianceEffects();
+
+    this.roomProps = new RoomPropsBuilder(
+      this.woodMat,
+      this.metalAccentMat,
+      this.darkSteelMat,
+      SHELF_METRICS.credenzaTopY
+    );
+    this.root.add(this.roomProps.root);
 
     this.root.add(this.shelfGroup);
     this.applyTheme(theme);
+    this.setAmbiance(this.ambiance);
   }
 
   private buildArchitectureRoom(): void {
@@ -343,34 +354,56 @@ export class ShelfEnvironmentBuilder {
     rug.receiveShadow = true;
     this.root.add(rug);
 
-    const backWall = new THREE.Mesh(
-      new THREE.PlaneGeometry(38, 18),
-      new THREE.MeshStandardMaterial({ color: '#0f0d0c', roughness: 0.94, metalness: 0.02 })
-    );
-    backWall.position.set(0, 8, -1.36);
-    backWall.receiveShadow = true;
-    this.root.add(backWall);
+    // Architectural perimeter wall panels surrounding the grand panoramic window cutout (x = -3.72..+3.72, y = 2.54..5.58)
+    const wallMat = new THREE.MeshStandardMaterial({ color: '#110e0d', roughness: 0.92, metalness: 0.03 });
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(14, 14, 0.24), wallMat);
+    leftWall.position.set(-10.72, 6.5, -1.48);
+    leftWall.receiveShadow = true;
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(14, 14, 0.24), wallMat);
+    rightWall.position.set(10.72, 6.5, -1.48);
+    rightWall.receiveShadow = true;
+    const lowerWall = new THREE.Mesh(new THREE.BoxGeometry(7.6, 2.56, 0.24), wallMat);
+    lowerWall.position.set(0, 1.28, -1.48);
+    lowerWall.receiveShadow = true;
+    const topWall = new THREE.Mesh(new THREE.BoxGeometry(7.6, 8.0, 0.24), wallMat);
+    topWall.position.set(0, 9.64, -1.48);
+    topWall.receiveShadow = true;
+    this.root.add(leftWall, rightWall, lowerWall, topWall);
 
     // Baseboard shadow trim along wall floor junction
-    const baseboard = new THREE.Mesh(new THREE.BoxGeometry(16, 0.14, 0.04), this.darkSteelMat);
+    const baseboard = new THREE.Mesh(new THREE.BoxGeometry(18, 0.14, 0.04), this.darkSteelMat);
     baseboard.position.set(0, 0.07, -1.32);
     this.root.add(baseboard);
 
-    // 84 Instanced vertical acoustic wood slats framing the listening room
-    const slatGeo = new RoundedBoxGeometry(0.056, 6.2, 0.048, 2, 0.008);
-    const xs: number[] = [];
-    for (let x = -5.8; x <= 5.82; x += 0.14) xs.push(x);
-    const slatInst = new THREE.InstancedMesh(slatGeo, this.wallSlatMat, xs.length);
-    slatInst.receiveShadow = true;
-    slatInst.castShadow = true;
+    // Instanced vertical acoustic wood slats framing left/right flanking walls + lower wainscot below panoramic window
     const dummy = new THREE.Object3D();
-    xs.forEach((x, i) => {
-      dummy.position.set(x, 3.1, -1.28);
+    const tallSlatGeo = new RoundedBoxGeometry(0.058, 6.4, 0.052, 2, 0.008);
+    const tallXs: number[] = [];
+    for (let x = -6.2; x <= -3.78; x += 0.14) tallXs.push(x);
+    for (let x = 3.78; x <= 6.22; x += 0.14) tallXs.push(x);
+    const tallInst = new THREE.InstancedMesh(tallSlatGeo, this.wallSlatMat, tallXs.length);
+    tallInst.receiveShadow = true;
+    tallInst.castShadow = true;
+    tallXs.forEach((x, i) => {
+      dummy.position.set(x, 3.2, -1.33);
       dummy.updateMatrix();
-      slatInst.setMatrixAt(i, dummy.matrix);
+      tallInst.setMatrixAt(i, dummy.matrix);
     });
-    slatInst.instanceMatrix.needsUpdate = true;
-    this.root.add(slatInst);
+    tallInst.instanceMatrix.needsUpdate = true;
+    this.root.add(tallInst);
+
+    const lowSlatGeo = new RoundedBoxGeometry(0.058, 2.5, 0.052, 2, 0.008);
+    const lowXs: number[] = [];
+    for (let x = -3.64; x <= 3.65; x += 0.14) lowXs.push(x);
+    const lowInst = new THREE.InstancedMesh(lowSlatGeo, this.wallSlatMat, lowXs.length);
+    lowInst.receiveShadow = true;
+    lowXs.forEach((x, i) => {
+      dummy.position.set(x, 1.26, -1.33);
+      dummy.updateMatrix();
+      lowInst.setMatrixAt(i, dummy.matrix);
+    });
+    lowInst.instanceMatrix.needsUpdate = true;
+    this.root.add(lowInst);
   }
 
   private buildRecordCredenza(): void {
@@ -588,23 +621,31 @@ export class ShelfEnvironmentBuilder {
       ledgeGroup.add(plaque);
     }
 
-    // Three articulated brass picture spotlights illuminating the 3 hero albums
-    for (const sx of [-1.44, 0.0, 1.44]) {
-      const spotMount = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.024, 20), this.metalAccentMat);
-      spotMount.rotation.x = Math.PI / 2;
-      spotMount.position.set(sx, 1.24, -0.15);
-      ledgeGroup.add(spotMount);
+    // Twin slender vertical brass suspension rods anchoring the floating gallery ledge cleanly to the window header
+    const suspRodGeo = new THREE.CylinderGeometry(0.011, 0.011, 2.48, 12);
+    for (const rx of [-2.12, 2.12]) {
+      const rod = new THREE.Mesh(suspRodGeo, this.metalAccentMat);
+      rod.position.set(rx, 1.24, -0.06);
+      ledgeGroup.add(rod);
+    }
 
+    // Three articulated brass picture spotlights suspended cleanly from an overhead track bar
+    const trackBar = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 4.3, 12), this.metalAccentMat);
+    trackBar.rotation.z = Math.PI / 2;
+    trackBar.position.set(0, 1.24, -0.06);
+    ledgeGroup.add(trackBar);
+
+    for (const sx of [-1.44, 0.0, 1.44]) {
       const armCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(sx, 1.24, -0.15),
-        new THREE.Vector3(sx, 1.3, 0.16),
-        new THREE.Vector3(sx, 1.2, 0.38),
+        new THREE.Vector3(sx, 1.24, -0.06),
+        new THREE.Vector3(sx, 1.3, 0.18),
+        new THREE.Vector3(sx, 1.2, 0.4),
       ]);
       const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 18, 0.008, 10, false), this.metalAccentMat);
       ledgeGroup.add(arm);
 
       const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.052, 0.11, 24), this.metalAccentMat);
-      hood.position.set(sx, 1.15, 0.4);
+      hood.position.set(sx, 1.15, 0.42);
       hood.rotation.x = 0.45;
       ledgeGroup.add(hood);
 
@@ -612,14 +653,14 @@ export class ShelfEnvironmentBuilder {
         new THREE.CircleGeometry(0.042, 18),
         new THREE.MeshBasicMaterial({ color: '#ffebd0' })
       );
-      bulb.position.set(sx, 1.105, 0.375);
+      bulb.position.set(sx, 1.105, 0.395);
       bulb.rotation.x = Math.PI / 2 + 0.45;
       ledgeGroup.add(bulb);
     }
 
-    // Soft gallery wash light illuminating the 3 top-ledge featured covers
-    const galleryWash = new THREE.PointLight('#ffe0b5', 1.35, 6.4, 1.35);
-    galleryWash.position.set(0, 1.05, 0.72);
+    // Balanced gallery wash light illuminating the 3 top-ledge featured covers without blowing out white sleeves
+    const galleryWash = new THREE.PointLight('#ffe0b5', 0.68, 6.2, 1.45);
+    galleryWash.position.set(0, 1.05, 0.78);
     ledgeGroup.add(galleryWash);
 
     this.shelfGroup.add(ledgeGroup);
@@ -790,8 +831,27 @@ export class ShelfEnvironmentBuilder {
       amp.add(xfmr);
     }
 
+    // Engraved brushed-brass brand legend on tube amp faceplate
+    const ampBadge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.022, 0.004),
+      new THREE.MeshStandardMaterial({
+        map: createPlaqueTexture('AURALIS MODEL-88'),
+        metalness: 0.78,
+        roughness: 0.24,
+      })
+    );
+    ampBadge.position.set(0, 0.042, 0.352);
+    amp.add(ampBadge);
+
+    // Subtle brass protective guard rails flanking vacuum tube bay
+    const guardRailGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.74, 10);
+    guardRailGeo.rotateZ(Math.PI / 2);
+    const frontGuard = new THREE.Mesh(guardRailGeo, this.metalAccentMat);
+    frontGuard.position.set(0, 0.275, 0.195);
+    amp.add(frontGuard);
+
     // Subtle warm vacuum-tube point light
-    this.tubeLight = new THREE.PointLight('#ff8426', 0.45, 1.6, 2);
+    this.tubeLight = new THREE.PointLight('#ff8426', 0.55, 1.8, 2);
     this.tubeLight.position.set(0, 0.36, 0.12);
     amp.add(this.tubeLight);
 
@@ -1087,72 +1147,24 @@ export class ShelfEnvironmentBuilder {
     this.root.add(this.dustPoints);
   }
 
-  private buildAmbianceEffects(): void {
-    // 1. Falling 3D Rain Streaks (visible in Rainy Midnight ambiance)
-    const dropCount = 170;
-    const positions = new Float32Array(dropCount * 2 * 3);
-    const speeds = new Float32Array(dropCount);
-    for (let i = 0; i < dropCount; i++) {
-      const x = (Math.random() - 0.5) * 12.0;
-      const y = Math.random() * 6.4;
-      const z = -1.18 + Math.random() * 2.8;
-      const len = 0.16 + Math.random() * 0.18;
-      positions[i * 6] = x;
-      positions[i * 6 + 1] = y;
-      positions[i * 6 + 2] = z;
-      positions[i * 6 + 3] = x - 0.03;
-      positions[i * 6 + 4] = y - len;
-      positions[i * 6 + 5] = z;
-      speeds[i] = 3.2 + Math.random() * 2.4;
-    }
-    const rainGeo = new THREE.BufferGeometry();
-    rainGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const rainMat = new THREE.LineBasicMaterial({
-      color: '#9ec5ff',
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false,
-    });
-    this.rainLines = new THREE.LineSegments(rainGeo, rainMat);
-    this.rainLines.visible = false;
-    this.rainSpeeds = speeds;
-    this.root.add(this.rainLines);
-
-    // 2. Cyber Neon Wall Light Tube (visible in Neon Vinyl Bar ambiance)
-    const neonMat = new THREE.MeshStandardMaterial({
-      color: '#f0abfc',
-      emissive: '#d946ef',
-      emissiveIntensity: 3.2,
-      roughness: 0.2,
-    });
-    this.neonBarMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 5.4, 16), neonMat);
-    this.neonBarMesh.rotation.z = Math.PI / 2;
-    this.neonBarMesh.position.set(0, 4.44, -1.16);
-    this.neonBarMesh.visible = false;
-    this.root.add(this.neonBarMesh);
-
-    this.neonLight = new THREE.PointLight('#d946ef', 2.8, 10.5, 1.15);
-    this.neonLight.position.set(0, 4.2, -0.35);
-    this.neonLight.visible = false;
-    this.root.add(this.neonLight);
-  }
-
   public setAmbiance(mode: RoomAmbianceMode): void {
     this.ambiance = mode;
-    if (this.rainLines) this.rainLines.visible = mode === 'rainy-midnight';
-    if (this.neonBarMesh) this.neonBarMesh.visible = mode === 'neon-vinyl-bar';
-    if (this.neonLight) this.neonLight.visible = mode === 'neon-vinyl-bar';
+    this.windowDiorama?.setMode(mode);
+    if (mode === 'tokyo-rain') this.roomProps?.setLampMood(2.15, '#ffab52');
+    else if (mode === 'malibu-sunset') this.roomProps?.setLampMood(1.55, '#ffb968');
+    else if (mode === 'nordic-cabin') this.roomProps?.setLampMood(2.05, '#ff9848');
+    else if (mode === 'kyoto-sunny') this.roomProps?.setLampMood(0.7, '#ffe7c4');
+    else this.roomProps?.setLampMood(1.65, '#f0abfc');
     this.applyTheme(this.currentTheme);
   }
 
-  public setAudioEnergy(energy: number): void {
+  public setAudioEnergy(energy: number, dt = 0.016): void {
     const e = Math.max(0, Math.min(1, energy));
-    this.ledStripMat.emissiveIntensity = 2.0 + e * 1.15;
+    this.ledStripMat.emissiveIntensity = 1.15 + e * 0.48;
     for (const light of this.shelfLights) {
-      light.intensity = 1.04 + e * 0.5;
+      light.intensity = 0.66 + e * 0.26;
     }
 
-    // Animate dual analog VU needles (-0.68..+0.68 rad) & subtle woofer excursion
     const now = performance.now() * 0.001;
     if (this.dustPoints && this.dustBaseY) {
       const posAttr = this.dustPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -1162,27 +1174,9 @@ export class ShelfEnvironmentBuilder {
       posAttr.needsUpdate = true;
     }
 
-    if (this.rainLines && this.rainLines.visible && this.rainSpeeds) {
-      const posAttr = this.rainLines.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const dtStep = 0.016;
-      for (let i = 0; i < this.rainSpeeds.length; i++) {
-        const spd = this.rainSpeeds[i] * dtStep;
-        let y0 = posAttr.getY(i * 2) - spd;
-        let y1 = posAttr.getY(i * 2 + 1) - spd;
-        if (y0 < 0.05) {
-          const len = Math.max(0.14, y0 - y1);
-          y0 = 6.2 + Math.random() * 0.6;
-          y1 = y0 - len;
-        }
-        posAttr.setY(i * 2, y0);
-        posAttr.setY(i * 2 + 1, y1);
-      }
-      posAttr.needsUpdate = true;
-    }
+    this.windowDiorama?.update(dt, e);
+    this.roomProps?.update(dt, now);
 
-    if (this.neonLight && this.neonLight.visible) {
-      this.neonLight.intensity = 1.65 + e * 1.1;
-    }
     this.vuNeedles.forEach((needle, idx) => {
       const stereoVar = idx === 0 ? Math.sin(now * 7.3) * 0.08 : Math.cos(now * 6.7) * 0.08;
       const targetAngle = 0.68 - Math.min(1.22, (e + (e > 0.02 ? stereoVar : 0)) * 1.18);
@@ -1190,9 +1184,9 @@ export class ShelfEnvironmentBuilder {
     });
 
     if (this.tubeLight) {
-      this.tubeLight.intensity = 0.4 + e * 0.45;
+      this.tubeLight.intensity = 0.5 + e * 0.48;
     }
-    this.tubeGlowMat.emissiveIntensity = 2.4 + e * 1.1;
+    this.tubeGlowMat.emissiveIntensity = 2.6 + e * 1.1;
 
     const excursion = e * 0.011 * Math.sin(now * 28.0);
     for (const cone of this.wooferCones) {
@@ -1239,10 +1233,16 @@ export class ShelfEnvironmentBuilder {
     }
 
     // Ambiance color accent overrides on cabinet LEDs
-    if (this.ambiance === 'rainy-midnight') {
-      this.ledStripMat.emissive.set('#ff9b3d');
-      this.shelfLights.forEach((l) => l.color.set('#ffba73'));
-    } else if (this.ambiance === 'neon-vinyl-bar') {
+    if (this.ambiance === 'tokyo-rain') {
+      this.ledStripMat.emissive.set('#ff9d42');
+      this.shelfLights.forEach((l) => l.color.set('#ffbc78'));
+    } else if (this.ambiance === 'nordic-cabin') {
+      this.ledStripMat.emissive.set('#ff8234');
+      this.shelfLights.forEach((l) => l.color.set('#ffb172'));
+    } else if (this.ambiance === 'kyoto-sunny') {
+      this.ledStripMat.emissive.set('#fff1d4');
+      this.shelfLights.forEach((l) => l.color.set('#fff2dc'));
+    } else if (this.ambiance === 'neon-bar') {
       this.ledStripMat.emissive.set('#22d3ee');
       this.ledStripMat.color.set('#cffafe');
       this.shelfLights.forEach((l) => l.color.set('#67e8f9'));

@@ -11,6 +11,9 @@ export class TurntableModel {
   private plinthMesh: THREE.Mesh;
   private platterGroup = new THREE.Group();
   private clampGroup = new THREE.Group();
+  private dustCoverPivot = new THREE.Group();
+  private dustCoverOpen = true;
+  private dustCoverAngle = -0.68;
   private tonearmPivot = new THREE.Group();
   private tonearmLiftGroup = new THREE.Group();
   private cueLedMat: THREE.MeshStandardMaterial;
@@ -247,7 +250,7 @@ export class TurntableModel {
     adapterHole.position.set(-0.56, 0.1325, -0.39);
     this.root.add(adapterHole);
 
-    // Twin brushed-brass rear dust-cover hinge mounts
+    // Twin brushed-brass rear dust-cover hinge mounts + hinged smoked-acrylic dust cover!
     const hingeGeo = new RoundedBoxGeometry(0.068, 0.028, 0.036, 2, 0.004);
     for (const hx of [-0.46, 0.46]) {
       const hinge = new THREE.Mesh(hingeGeo, this.brassMat);
@@ -255,6 +258,43 @@ export class TurntableModel {
       hinge.castShadow = true;
       this.root.add(hinge);
     }
+
+    // Translucent dark smoked-acrylic turntable dust cover (rotates cleanly open/closed on rear hinges)
+    this.dustCoverPivot.position.set(0, 0.142, -0.52);
+    const acrylicMat = new THREE.MeshPhysicalMaterial({
+      color: '#1f1b18',
+      roughness: 0.06,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.2,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const edgeRimMat = new THREE.MeshStandardMaterial({
+      color: '#a68d68',
+      roughness: 0.26,
+      metalness: 0.65,
+      transparent: true,
+      opacity: 0.52,
+    });
+    const dcW = 1.38;
+    const dcD = 1.06;
+    const dcH = 0.148;
+    const dcTop = new THREE.Mesh(new THREE.BoxGeometry(dcW, 0.01, dcD), acrylicMat);
+    dcTop.position.set(0, dcH, dcD / 2);
+    const dcFront = new THREE.Mesh(new THREE.BoxGeometry(dcW, dcH, 0.01), acrylicMat);
+    dcFront.position.set(0, dcH / 2, dcD);
+    const dcLeft = new THREE.Mesh(new THREE.BoxGeometry(0.01, dcH, dcD), acrylicMat);
+    dcLeft.position.set(-dcW / 2, dcH / 2, dcD / 2);
+    const dcRight = new THREE.Mesh(new THREE.BoxGeometry(0.01, dcH, dcD), acrylicMat);
+    dcRight.position.set(dcW / 2, dcH / 2, dcD / 2);
+    const dcFrontLip = new THREE.Mesh(new THREE.BoxGeometry(dcW, 0.008, 0.014), edgeRimMat);
+    dcFrontLip.position.set(0, dcH, dcD);
+    this.dustCoverPivot.add(dcTop, dcFront, dcLeft, dcRight, dcFrontLip);
+    this.dustCoverPivot.rotation.x = this.dustCoverAngle;
+    this.root.add(this.dustCoverPivot);
 
     // Precision Pitch Control Fader (front-right deck)
     const pitchPlate = new THREE.Mesh(new RoundedBoxGeometry(0.072, 0.006, 0.27, 2, 0.002), this.metalMat);
@@ -349,7 +389,10 @@ export class TurntableModel {
     fingerLift.rotation.x = Math.PI / 2;
     headshellGroup.add(fingerLift);
 
-    const cartridge = new THREE.Mesh(new RoundedBoxGeometry(0.024, 0.019, 0.034, 2, 0.003), this.brassMat);
+    const cartridge = new THREE.Mesh(
+      new RoundedBoxGeometry(0.024, 0.019, 0.034, 2, 0.003),
+      new THREE.MeshStandardMaterial({ color: '#9e2620', metalness: 0.48, roughness: 0.28 })
+    );
     cartridge.position.set(0, -0.012, 0.008);
     headshellGroup.add(cartridge);
 
@@ -429,6 +472,10 @@ export class TurntableModel {
     this.activeAlbumId = album.id;
   }
 
+  public setDustCoverOpen(open: boolean): void {
+    this.dustCoverOpen = open;
+  }
+
   public update(dt: number, isPlaying: boolean, trackProgress: number): void {
     const k = 1 - Math.exp(-6.5 * dt);
 
@@ -444,6 +491,10 @@ export class TurntableModel {
 
     this.tonearmPivot.rotation.y = -this.armAngle;
     this.tonearmLiftGroup.rotation.x = -this.armLift;
+
+    const targetCoverAngle = this.dustCoverOpen ? -0.68 : 0.0;
+    this.dustCoverAngle += (targetCoverAngle - this.dustCoverAngle) * (1 - Math.exp(-7.0 * dt));
+    this.dustCoverPivot.rotation.x = this.dustCoverAngle;
 
     this.cueLedMat.emissiveIntensity = isPlaying ? 2.6 : 0.25;
     this.strobeLight.intensity = isPlaying ? 0.55 : 0.08;
