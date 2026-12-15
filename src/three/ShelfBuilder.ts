@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { RoomAmbianceMode, ShelfMaterialTheme } from '../types/album';
+import type { CustomWindowBackground, RoomAmbianceMode, ShelfMaterialTheme } from '../types/album';
 import { getBrushedMetalTextures, getWoodTextures } from './ProceduralTextures';
 import { WindowDiorama } from './WindowDiorama';
 import { RoomPropsBuilder } from './RoomPropsBuilder';
@@ -1147,6 +1147,18 @@ export class ShelfEnvironmentBuilder {
     this.root.add(this.dustPoints);
   }
 
+  public setCustomBackground(bg: CustomWindowBackground | null): void {
+    this.windowDiorama?.setCustomBackground(bg);
+  }
+
+  public setCustomRainOverlay(enabled: boolean): void {
+    this.windowDiorama?.setCustomRainOverlay(enabled);
+  }
+
+  public setCustomTint(tintHex: string): void {
+    this.windowDiorama?.setCustomTint(tintHex);
+  }
+
   public setAmbiance(mode: RoomAmbianceMode): void {
     this.ambiance = mode;
     this.windowDiorama?.setMode(mode);
@@ -1154,7 +1166,8 @@ export class ShelfEnvironmentBuilder {
     else if (mode === 'malibu-sunset') this.roomProps?.setLampMood(1.55, '#ffb968');
     else if (mode === 'nordic-cabin') this.roomProps?.setLampMood(2.05, '#ff9848');
     else if (mode === 'kyoto-sunny') this.roomProps?.setLampMood(0.7, '#ffe7c4');
-    else this.roomProps?.setLampMood(1.65, '#f0abfc');
+    else if (mode === 'neon-bar') this.roomProps?.setLampMood(1.65, '#f0abfc');
+    else this.roomProps?.setLampMood(1.5, '#ffbf78');
     this.applyTheme(this.currentTheme);
   }
 

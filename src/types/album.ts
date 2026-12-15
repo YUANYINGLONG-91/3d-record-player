@@ -17,7 +17,16 @@ export type RoomAmbianceMode =
   | 'malibu-sunset'
   | 'nordic-cabin'
   | 'kyoto-sunny'
-  | 'neon-bar';
+  | 'neon-bar'
+  | 'custom';
+
+export interface CustomWindowBackground {
+  url: string;
+  mediaType: 'image' | 'video';
+  fileName: string;
+  rainOverlay: boolean;
+  tintHex?: string;
+}
 
 export interface AmbientMixerLevels {
   crackle: number; // 0..1

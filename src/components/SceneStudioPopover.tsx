@@ -1,19 +1,24 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   ChevronUp,
   CloudRain,
   Disc3,
+  Film,
   Flame,
+  Image as ImageIcon,
+  ImagePlus,
   Sliders,
   Snowflake,
   Sparkles,
   Sun,
   Sunset,
+  Trash2,
+  Upload,
   Waves,
   X,
   Zap,
 } from 'lucide-react';
-import type { AmbientMixerLevels, RoomAmbianceMode } from '../types/album';
+import type { AmbientMixerLevels, CustomWindowBackground, RoomAmbianceMode } from '../types/album';
 import { useI18n, type TranslationKey } from '../i18n/I18nContext';
 
 interface SceneStudioPopoverProps {
@@ -21,6 +26,10 @@ interface SceneStudioPopoverProps {
   onToggleOpen: () => void;
   scene: RoomAmbianceMode;
   onSelectScene: (mode: RoomAmbianceMode) => void;
+  customBg: CustomWindowBackground | null;
+  onImportCustomBg: (file: File) => void;
+  onClearCustomBg: () => void;
+  onToggleCustomRain: () => void;
   mixer: AmbientMixerLevels;
   onChangeMixer: (patch: Partial<AmbientMixerLevels>) => void;
   bloomEnabled: boolean;
@@ -30,7 +39,7 @@ interface SceneStudioPopoverProps {
 }
 
 const SCENE_CARDS: Array<{
-  id: RoomAmbianceMode;
+  id: Exclude<RoomAmbianceMode, 'custom'>;
   titleKey: TranslationKey;
   subKey: TranslationKey;
   gradient: string;
@@ -78,6 +87,10 @@ export const SceneStudioPopover: React.FC<SceneStudioPopoverProps> = ({
   onToggleOpen,
   scene,
   onSelectScene,
+  customBg,
+  onImportCustomBg,
+  onClearCustomBg,
+  onToggleCustomRain,
   mixer,
   onChangeMixer,
   bloomEnabled,
@@ -86,11 +99,36 @@ export const SceneStudioPopover: React.FC<SceneStudioPopoverProps> = ({
   onToggleDustCover,
 }) => {
   const { t } = useI18n();
-  const activeCard = SCENE_CARDS.find((c) => c.id === scene) ?? SCENE_CARDS[1];
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const activeBuiltin = SCENE_CARDS.find((c) => c.id === scene);
+  const triggerLabel = scene === 'custom' ? t('sceneCustom') : t(activeBuiltin?.titleKey ?? 'sceneMalibuSunset');
+  const triggerGradient =
+    scene === 'custom'
+      ? `linear-gradient(135deg, ${customBg?.tintHex || '#e09f3e'} 0%, #2b211a 100%)`
+      : activeBuiltin?.gradient || SCENE_CARDS[1].gradient;
+
   const activeSoundCount = [mixer.rain, mixer.fireplace, mixer.ocean].filter((v) => v > 0.02).length;
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      onImportCustomBg(file);
+    }
+    e.target.value = '';
+  };
 
   return (
     <div className="scene-studio-wrap">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.jpg,.jpeg,.png,.webp,.gif"
+        className="sr-only-input"
+        data-custom-bg-input="true"
+        onChange={handleFileChange}
+      />
+
       {isOpen && (
         <div className="scene-studio-popover" role="dialog" aria-label={t('sceneStudioTitle')}>
           <div className="scene-studio-header">
@@ -125,6 +163,73 @@ export const SceneStudioPopover: React.FC<SceneStudioPopoverProps> = ({
                 </button>
               );
             })}
+
+            {/* Custom User Background Card (Supports High-Res Photos & Live Looping MP4/WebM Videos!) */}
+            {customBg ? (
+              <div className={`custom-bg-row ${scene === 'custom' ? 'active' : ''}`}>
+                <button
+                  type="button"
+                  className="custom-bg-select-btn"
+                  data-scene-id="custom"
+                  onClick={() => onSelectScene('custom')}
+                >
+                  <span
+                    className="scene-swatch custom-swatch"
+                    style={{
+                      background: `linear-gradient(135deg, ${customBg.tintHex || '#d4a373'} 0%, #1d1612 100%)`,
+                    }}
+                  >
+                    {customBg.mediaType === 'video' ? <Film size={15} /> : <ImageIcon size={15} />}
+                  </span>
+                  <span className="scene-card-text">
+                    <strong>
+                      {t('sceneCustom')}
+                      <em className="custom-media-tag">
+                        {customBg.mediaType === 'video'
+                          ? t('sceneCustomVideoBadge')
+                          : t('sceneCustomPhotoBadge')}
+                      </em>
+                    </strong>
+                    <small>{customBg.fileName}</small>
+                  </span>
+                </button>
+                <div className="custom-bg-actions">
+                  <button
+                    type="button"
+                    className="icon-btn tiny"
+                    title={t('sceneCustomReplace')}
+                    aria-label={t('sceneCustomReplace')}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn tiny danger-hover"
+                    title={t('sceneCustomClear')}
+                    aria-label={t('sceneCustomClear')}
+                    onClick={onClearCustomBg}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="scene-card-btn custom-import-btn"
+                data-custom-bg-trigger="true"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <span className="scene-swatch custom-import-swatch">
+                  <ImagePlus size={15} />
+                </span>
+                <span className="scene-card-text">
+                  <strong>{t('sceneCustomImport')}</strong>
+                  <small>{t('sceneCustomImportSub')}</small>
+                </span>
+              </button>
+            )}
           </div>
 
           <div className="mixer-section">
@@ -194,7 +299,7 @@ export const SceneStudioPopover: React.FC<SceneStudioPopoverProps> = ({
             </div>
           </div>
 
-          <div className="studio-toggles-row">
+          <div className={`studio-toggles-row ${scene === 'custom' && customBg ? 'three-col' : ''}`}>
             <button
               type="button"
               className={`studio-toggle-pill ${bloomEnabled ? 'on' : ''}`}
@@ -211,6 +316,17 @@ export const SceneStudioPopover: React.FC<SceneStudioPopoverProps> = ({
               <Disc3 size={12} />
               <span>{dustCoverOpen ? t('dustCoverOpen') : t('dustCoverClosed')}</span>
             </button>
+            {scene === 'custom' && customBg && (
+              <button
+                type="button"
+                className={`studio-toggle-pill ${customBg.rainOverlay ? 'on' : ''}`}
+                data-custom-rain-toggle="true"
+                onClick={onToggleCustomRain}
+              >
+                <CloudRain size={12} />
+                <span>{t('customRainToggle')}</span>
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -220,8 +336,8 @@ export const SceneStudioPopover: React.FC<SceneStudioPopoverProps> = ({
         className={`scene-trigger-pill ${isOpen ? 'open' : ''}`}
         onClick={onToggleOpen}
       >
-        <span className="scene-trigger-dot" style={{ background: activeCard.gradient }} />
-        <span>{t(activeCard.titleKey)}</span>
+        <span className="scene-trigger-dot" style={{ background: triggerGradient }} />
+        <span>{triggerLabel}</span>
         {activeSoundCount > 0 && <em className="mix-active-badge">+{activeSoundCount}</em>}
         <ChevronUp size={13} className={`scene-chevron ${isOpen ? 'flipped' : ''}`} />
       </button>

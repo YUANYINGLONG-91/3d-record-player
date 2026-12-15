@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import type { AlbumRecord, RoomAmbianceMode, ShelfLayoutMode, ShelfMaterialTheme } from '../types/album';
+import type { AlbumRecord, CustomWindowBackground, RoomAmbianceMode, ShelfLayoutMode, ShelfMaterialTheme } from '../types/album';
 import { SHELF_METRICS, ShelfEnvironmentBuilder } from './ShelfBuilder';
 import { TurntableModel } from './TurntableModel';
 import { VinylRecordAssembly } from './VinylRecordModel';
@@ -284,7 +284,7 @@ export class VinylShelfEngine {
       this.stageLight.color.set('#ffebd0');
       this.stageLight.intensity = 1.2;
       this.bloomPass.strength = 0.18;
-    } else {
+    } else if (mode === 'neon-bar') {
       this.scene.background = new THREE.Color('#090412');
       this.scene.fog = new THREE.Fog('#090412', 16, 36);
       this.renderer.toneMappingExposure = 0.94;
@@ -298,6 +298,39 @@ export class VinylShelfEngine {
       this.stageLight.color.set('#e899fa');
       this.stageLight.intensity = 1.45;
       this.bloomPass.strength = 0.34;
+    } else {
+      // Custom User Background (Photo or Live Video)
+      this.scene.background = new THREE.Color('#0e0b09');
+      this.scene.fog = new THREE.Fog('#0e0b09', 16, 38);
+      this.renderer.toneMappingExposure = 0.96;
+      this.hemiLight.color.set('#f6e7d4');
+      this.hemiLight.groundColor.set('#1a1411');
+      this.hemiLight.intensity = 0.42;
+      this.keyLight.color.set('#ffe7cc');
+      this.keyLight.intensity = 1.5;
+      this.rimLight.color.set('#b5cff5');
+      this.rimLight.intensity = 0.95;
+      this.stageLight.color.set('#ffe2be');
+      this.stageLight.intensity = 1.42;
+      this.bloomPass.strength = 0.24;
+    }
+  }
+
+  public setCustomBackground(bg: CustomWindowBackground | null): void {
+    this.shelfBuilder.setCustomBackground(bg);
+    if (bg?.tintHex && this.ambiance === 'custom') {
+      this.rimLight.color.set(bg.tintHex);
+    }
+  }
+
+  public setCustomRainOverlay(enabled: boolean): void {
+    this.shelfBuilder.setCustomRainOverlay(enabled);
+  }
+
+  public setCustomTint(tintHex: string): void {
+    this.shelfBuilder.setCustomTint(tintHex);
+    if (this.ambiance === 'custom') {
+      this.rimLight.color.set(tintHex);
     }
   }
 

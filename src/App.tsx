@@ -19,6 +19,7 @@ import {
 import type {
   AlbumRecord,
   AmbientMixerLevels,
+  CustomWindowBackground,
   MusicPlatformId,
   NeteaseUserProfile,
   PlaybackMode,
@@ -28,6 +29,13 @@ import type {
   ShelfMaterialTheme,
   SpotifyUserProfile,
 } from './types/album';
+import {
+  clearSavedCustomBackground,
+  createImmediateCustomBackground,
+  loadSavedCustomBackground,
+  persistCustomBackgroundFile,
+  updateCustomBackgroundRainFlag,
+} from './services/customBackgroundStore';
 import { CURATED_ALBUMS } from './data/curatedAlbums';
 import { VinylShelfEngine, type RenderQualityMode } from './three/VinylShelfEngine';
 import { VinylAudioEngine, type PlaybackSnapshot } from './audio/VinylAudioEngine';
@@ -72,6 +80,7 @@ export function App() {
 
   const [theme, setTheme] = useState<ShelfMaterialTheme>('walnut-brass');
   const [ambiance, setAmbiance] = useState<RoomAmbianceMode>('malibu-sunset');
+  const [customBg, setCustomBg] = useState<CustomWindowBackground | null>(null);
   const [sceneStudioOpen, setSceneStudioOpen] = useState(false);
   const [bloomEnabled, setBloomEnabled] = useState(true);
   const [dustCoverOpen, setDustCoverOpen] = useState(true);
@@ -351,14 +360,28 @@ export function App() {
 
     void (async () => {
       await handleSpotifyWebCallbackIfPresent();
-      const [storedAlbums, prefs, ncmProf, qqProf, spProf] = await Promise.all([
+      const [storedAlbums, prefs, ncmProf, qqProf, spProf, savedCustomBg] = await Promise.all([
         loadStoredAlbums(),
         loadPreferences(),
         fetchNeteaseProfile(),
         fetchQqProfile(),
         fetchSpotifyProfile(),
+        loadSavedCustomBackground(),
       ]);
       if (!active) return;
+      if (savedCustomBg) {
+        setCustomBg(savedCustomBg);
+        engineRef.current?.setCustomBackground(savedCustomBg);
+      }
+      const savedMode = localStorage.getItem('auralis_ambiance_v3') as RoomAmbianceMode | null;
+      if (
+        savedMode &&
+        (['tokyo-rain', 'malibu-sunset', 'nordic-cabin', 'kyoto-sunny', 'neon-bar'].includes(savedMode) ||
+          (savedMode === 'custom' && Boolean(savedCustomBg)))
+      ) {
+        setAmbiance(savedMode);
+        engineRef.current?.setAmbiance(savedMode);
+      }
       setAlbums(storedAlbums);
       setTheme(prefs.theme);
       setLayoutMode(prefs.layoutMode);
@@ -463,6 +486,7 @@ export function App() {
 
   const handleChangeAmbiance = (nextMode: RoomAmbianceMode) => {
     setAmbiance(nextMode);
+    localStorage.setItem('auralis_ambiance_v3', nextMode);
     engineRef.current?.setAmbiance(nextMode);
     const presetMixer: AmbientMixerLevels =
       nextMode === 'tokyo-rain'
@@ -471,9 +495,56 @@ export function App() {
           ? { crackle: ambientMixer.crackle, rain: 0, fireplace: 0.55, ocean: 0 }
           : nextMode === 'malibu-sunset'
             ? { crackle: ambientMixer.crackle, rain: 0, fireplace: 0, ocean: 0.35 }
-            : { crackle: ambientMixer.crackle, rain: 0, fireplace: 0, ocean: 0 };
+            : nextMode === 'custom' && customBg?.rainOverlay
+              ? { crackle: ambientMixer.crackle, rain: 0.45, fireplace: 0, ocean: 0 }
+              : { crackle: ambientMixer.crackle, rain: 0, fireplace: 0, ocean: 0 };
     setAmbientMixer(presetMixer);
     audioRef.current?.setAmbientMixer(presetMixer);
+  };
+
+  const handleImportCustomBg = (file: File) => {
+    const prevUrl = customBg?.url;
+    const immediate = createImmediateCustomBackground(file, customBg?.rainOverlay ?? false);
+    if (prevUrl && prevUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(prevUrl);
+    }
+    setCustomBg(immediate);
+    engineRef.current?.setCustomBackground(immediate);
+    setAmbiance('custom');
+    localStorage.setItem('auralis_ambiance_v3', 'custom');
+    engineRef.current?.setAmbiance('custom');
+
+    // Background tint adaptation + IndexedDB persistence without blocking instant playback!
+    void persistCustomBackgroundFile(file, immediate).then((tintHex) => {
+      setCustomBg((curr) => {
+        if (!curr || curr.url !== immediate.url) return curr;
+        engineRef.current?.setCustomTint(tintHex);
+        return { ...curr, tintHex };
+      });
+    });
+  };
+
+  const handleClearCustomBg = async () => {
+    const prevUrl = customBg?.url;
+    await clearSavedCustomBackground();
+    if (prevUrl && prevUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(prevUrl);
+    }
+    setCustomBg(null);
+    engineRef.current?.setCustomBackground(null);
+    if (ambiance === 'custom') {
+      handleChangeAmbiance('malibu-sunset');
+    }
+  };
+
+  const handleToggleCustomRain = () => {
+    if (!customBg) return;
+    const nextRain = !customBg.rainOverlay;
+    const updated = { ...customBg, rainOverlay: nextRain };
+    setCustomBg(updated);
+    engineRef.current?.setCustomRainOverlay(nextRain);
+    void updateCustomBackgroundRainFlag(nextRain);
+    handleChangeMixer({ rain: nextRain ? 0.5 : 0 });
   };
 
   const handleChangeMixer = (patch: Partial<AmbientMixerLevels>) => {
@@ -943,6 +1014,10 @@ export function App() {
             onToggleOpen={() => setSceneStudioOpen((v) => !v)}
             scene={ambiance}
             onSelectScene={handleChangeAmbiance}
+            customBg={customBg}
+            onImportCustomBg={(file) => void handleImportCustomBg(file)}
+            onClearCustomBg={() => void handleClearCustomBg()}
+            onToggleCustomRain={handleToggleCustomRain}
             mixer={ambientMixer}
             onChangeMixer={handleChangeMixer}
             bloomEnabled={bloomEnabled}
