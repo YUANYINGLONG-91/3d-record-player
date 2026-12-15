@@ -129,14 +129,6 @@ npm run desktop:build
 
 ---
 
-## Star History
-
-<a href="https://star-history.com/#YUANYINGLONG-91/3d-record-player&Date">
-  <img src="https://api.star-history.com/svg?repos=YUANYINGLONG-91/3d-record-player&type=Date&theme=dark" alt="Star History Chart" width="100%" />
-</a>
-
----
-
 ## Disclaimer & License
 
 - **Disclaimer**: This project is an open-source 3D WebGL/Three.js visualization and personal music listening interface built for educational and personal use. It does not host, crack, or redistribute any copyrighted audio files; all streams originate directly from your own local files or officially authorized accounts.

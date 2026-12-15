@@ -116,14 +116,6 @@ npm run desktop:build
 
 ---
 
-## Star 增长曲线
-
-<a href="https://star-history.com/#YUANYINGLONG-91/3d-record-player&Date">
-  <img src="https://api.star-history.com/svg?repos=YUANYINGLONG-91/3d-record-player&type=Date&theme=dark" alt="Star History Chart" width="100%" />
-</a>
-
----
-
 ## 免责声明与开源协议
 
 - **免责声明**：本项目仅用于 Three.js / WebGL 3D 图形学学习与个人音乐可视化展示，不存储、不破解、不分发任何受版权保护的音频文件；所有播放音频均来自用户本地文件或本人授权登录的音乐平台。
