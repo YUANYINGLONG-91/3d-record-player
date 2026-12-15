@@ -3,11 +3,10 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 
 /**
  * High-Detail Organic & Architectural Listening Room Props:
- *  1. Mid-Century Satin-Brass Arc Floor Lamp with marble plinth & warm dome diffuser
- *  2. Sculpted Indoor Botanical Plant (Matte stoneware planter, walnut tripod stand, veined dark emerald leaves swaying gently)
- *  3. Floor Collector Wooden Vinyl Crate with authentic procedural mid-century jazz/rock vinyl sleeve artwork
- *  4. Real-Time Glowing Nixie Tube Clock displaying actual local time (HH:MM) with dark obsidian cathode backing
- *  5. Artisan Stoneware Pour-Over Coffee Mug on walnut coaster with animated rising steam wisps
+ *  1. Mid-Century Satin-Brass Arc Floor Lamp with marble plinth & warm bronze dome shade
+ *  2. Sculpted Indoor Botanical Plant (Matte stoneware planter, walnut stand, veined dark emerald foliage swaying gently)
+ *  3. Real-Time Glowing Nixie Tube Clock displaying actual local time (HH:MM) with dark obsidian cathode backing
+ *  4. Artisan Stoneware Pour-Over Coffee Mug on walnut coaster with animated rising steam wisps
  */
 export class RoomPropsBuilder {
   public readonly root = new THREE.Group();
@@ -38,9 +37,8 @@ export class RoomPropsBuilder {
     this.nixieTexture.colorSpace = THREE.SRGBColorSpace;
     this.refreshClockTexture();
 
-    this.buildArcFloorLamp(-4.38, 0.016, -0.35, brassMat);
+    this.buildArcFloorLamp(-4.36, 0.016, -0.35, brassMat);
     this.buildIndoorPlant(4.36, 0.016, -0.26, woodMat);
-    this.buildFloorVinylCrate(-4.02, 0.016, 0.78, woodMat, brassMat);
     this.buildNixieClock(1.52, credenzaTopY, 0.28, woodMat, brassMat, darkSteelMat);
     this.buildCoffeeMug(-1.02, credenzaTopY, 0.44, woodMat);
   }
@@ -52,11 +50,10 @@ export class RoomPropsBuilder {
     const ctx = c.getContext('2d')!;
     const grad = ctx.createLinearGradient(0, 256, 0, 0);
     grad.addColorStop(0, baseHex);
-    grad.addColorStop(1, '#316236');
+    grad.addColorStop(1, '#2c5930');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 256);
 
-    // Central midrib & organic lateral veins
     ctx.strokeStyle = veinHex;
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -82,68 +79,6 @@ export class RoomPropsBuilder {
     return tex;
   }
 
-  private createVintageSleeveTexture(
-    bg: string,
-    accent: string,
-    title: string,
-    subtitle: string,
-    variant: number
-  ): THREE.CanvasTexture {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 256, 256);
-
-    // Subtle vintage cardboard paper grain
-    ctx.fillStyle = 'rgba(255,255,255,0.03)';
-    for (let i = 0; i < 180; i++) {
-      ctx.fillRect((i * 73) % 256, (i * 131) % 256, 3, 2);
-    }
-
-    // Classic Blue Note / Impulse mid-century geometric graphic art
-    ctx.fillStyle = accent;
-    if (variant % 3 === 0) {
-      ctx.beginPath();
-      ctx.arc(128, 152, 68, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = bg;
-      ctx.beginPath();
-      ctx.arc(128, 152, 24, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(248,236,216,0.22)';
-      ctx.fillRect(24, 96, 208, 4);
-    } else if (variant % 3 === 1) {
-      ctx.fillRect(24, 96, 208, 128);
-      ctx.fillStyle = bg;
-      ctx.fillRect(48, 120, 68, 84);
-      ctx.fillStyle = '#e7d8c2';
-      ctx.fillRect(132, 120, 76, 84);
-    } else {
-      for (let k = 0; k < 5; k++) {
-        ctx.fillStyle = k % 2 === 0 ? accent : 'rgba(244,230,206,0.25)';
-        ctx.fillRect(24 + k * 42, 102, 32, 122);
-      }
-    }
-
-    ctx.fillStyle = '#f2e8d8';
-    ctx.font = '700 24px Georgia, serif';
-    ctx.fillText(title, 22, 46);
-    ctx.fillStyle = 'rgba(242,232,216,0.72)';
-    ctx.font = '600 13px ui-monospace, monospace';
-    ctx.fillText(subtitle, 22, 72);
-
-    // Classic subtle border edge wear
-    ctx.strokeStyle = 'rgba(255,244,225,0.16)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(2, 2, 252, 252);
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
   private buildArcFloorLamp(x: number, y: number, z: number, brassMat: THREE.Material): void {
     const lamp = new THREE.Group();
     lamp.name = 'arc-floor-lamp';
@@ -151,8 +86,8 @@ export class RoomPropsBuilder {
     lamp.rotation.y = 0.45;
 
     const marbleMat = new THREE.MeshStandardMaterial({
-      color: '#221f1e',
-      roughness: 0.28,
+      color: '#201e1d',
+      roughness: 0.26,
       metalness: 0.08,
     });
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.34, 32), marbleMat);
@@ -176,7 +111,7 @@ export class RoomPropsBuilder {
     stem.castShadow = true;
     lamp.add(stem);
 
-    // Sculpted Mid-Century Satin-Bronze Dome Shade (never blows out to white!) + Warm Inner Glow
+    // Sculpted Mid-Century Satin-Bronze Dome Shade (outer bronze metal + warm inner reflector)
     const shadeGroup = new THREE.Group();
     shadeGroup.position.set(1.1, 3.36, 0.42);
     shadeGroup.rotation.z = -0.14;
@@ -189,15 +124,15 @@ export class RoomPropsBuilder {
     ];
     const shadeGeo = new THREE.LatheGeometry(shadePts, 36);
     const outerShadeMat = new THREE.MeshStandardMaterial({
-      color: '#8f6c42',
-      roughness: 0.34,
-      metalness: 0.72,
+      color: '#52402b',
+      roughness: 0.36,
+      metalness: 0.78,
       side: THREE.FrontSide,
     });
     const innerShadeMat = new THREE.MeshStandardMaterial({
-      color: '#ffdfaa',
-      emissive: '#ff9c3a',
-      emissiveIntensity: 0.95,
+      color: '#ffd99e',
+      emissive: '#ff9632',
+      emissiveIntensity: 0.78,
       roughness: 0.85,
       side: THREE.BackSide,
     });
@@ -214,10 +149,10 @@ export class RoomPropsBuilder {
     this.lampBulbMat = new THREE.MeshStandardMaterial({
       color: '#fff4d8',
       emissive: '#ffb652',
-      emissiveIntensity: 2.3,
+      emissiveIntensity: 1.9,
       roughness: 0.2,
     });
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.056, 18, 16), this.lampBulbMat);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.052, 18, 16), this.lampBulbMat);
     bulb.position.y = -0.02;
     shadeGroup.add(bulb);
 
@@ -248,7 +183,6 @@ export class RoomPropsBuilder {
     cross2.rotation.y = Math.PI / 2;
     plant.add(cross1, cross2);
 
-    // Warm matte stoneware ceramic planter (balanced value, zero white blowout)
     const potPts = [
       new THREE.Vector2(0.0, 0.0),
       new THREE.Vector2(0.18, 0.0),
@@ -257,7 +191,7 @@ export class RoomPropsBuilder {
       new THREE.Vector2(0.22, 0.42),
     ];
     const potMat = new THREE.MeshStandardMaterial({
-      color: '#b0a28f',
+      color: '#a39582',
       roughness: 0.78,
       metalness: 0.02,
     });
@@ -274,7 +208,6 @@ export class RoomPropsBuilder {
     soil.position.y = 0.63;
     plant.add(soil);
 
-    // Sculpted botanical leaf with natural midrib curvature & organic veined texture
     const leafShape = new THREE.Shape();
     leafShape.moveTo(0, 0);
     leafShape.bezierCurveTo(0.14, 0.06, 0.21, 0.24, 0.14, 0.46);
@@ -294,9 +227,9 @@ export class RoomPropsBuilder {
     }
     leafGeo.computeVertexNormals();
 
-    const leafTexA = this.createLeafTexture('#173b1d', '#2b5f31');
-    const leafTexB = this.createLeafTexture('#1f4b25', '#36703c');
-    const stemMat = new THREE.MeshStandardMaterial({ color: '#1d3c20', roughness: 0.72 });
+    const leafTexA = this.createLeafTexture('#143519', '#27572c');
+    const leafTexB = this.createLeafTexture('#1c4421', '#326837');
+    const stemMat = new THREE.MeshStandardMaterial({ color: '#1b371e', roughness: 0.74 });
     const leafMatA = new THREE.MeshStandardMaterial({
       map: leafTexA,
       roughness: 0.36,
@@ -341,85 +274,6 @@ export class RoomPropsBuilder {
     this.root.add(plant);
   }
 
-  private buildFloorVinylCrate(
-    x: number,
-    y: number,
-    z: number,
-    woodMat: THREE.Material,
-    brassMat: THREE.Material
-  ): void {
-    const crate = new THREE.Group();
-    crate.name = 'floor-vinyl-crate';
-    crate.position.set(x, y, z);
-    crate.rotation.y = 0.42;
-
-    const cw = 0.96;
-    const ch = 0.54;
-    const cd = 0.64;
-
-    const bottom = new THREE.Mesh(new RoundedBoxGeometry(cw, 0.028, cd, 2, 0.005), woodMat);
-    bottom.position.y = 0.014;
-    bottom.castShadow = true;
-    bottom.receiveShadow = true;
-    crate.add(bottom);
-
-    const postGeo = new RoundedBoxGeometry(0.036, ch, 0.036, 2, 0.005);
-    for (const px of [-cw / 2 + 0.02, cw / 2 - 0.02]) {
-      for (const pz of [-cd / 2 + 0.02, cd / 2 - 0.02]) {
-        const post = new THREE.Mesh(postGeo, woodMat);
-        post.position.set(px, ch / 2, pz);
-        post.castShadow = true;
-        crate.add(post);
-      }
-    }
-
-    const fbSlatGeo = new RoundedBoxGeometry(cw, 0.09, 0.02, 2, 0.004);
-    const lrSlatGeo = new RoundedBoxGeometry(0.02, 0.09, cd, 2, 0.004);
-    for (const sy of [0.11, 0.27, 0.44]) {
-      for (const sz of [-cd / 2 + 0.012, cd / 2 - 0.012]) {
-        const s = new THREE.Mesh(fbSlatGeo, woodMat);
-        s.position.set(0, sy, sz);
-        s.castShadow = true;
-        crate.add(s);
-      }
-      for (const sx of [-cw / 2 + 0.012, cw / 2 - 0.012]) {
-        const s = new THREE.Mesh(lrSlatGeo, woodMat);
-        s.position.set(sx, sy, 0);
-        s.castShadow = true;
-        crate.add(s);
-      }
-    }
-
-    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.032, 0.008), brassMat);
-    badge.position.set(0, 0.44, cd / 2 + 0.004);
-    crate.add(badge);
-
-    // 7 authentic mid-century vintage collector sleeves peeking out of the floor crate
-    const vintageCovers: Array<[string, string, string, string]> = [
-      ['#242c38', '#c6893c', 'BLUE TRAIN', 'STEREO LP · 1958'],
-      ['#3b241d', '#d45832', 'NIGHT LIGHTS', 'JAZZ QUARTET'],
-      ['#1e332c', '#c8a354', 'TOKYO ECHOES', 'MIDNIGHT SESSIONS'],
-      ['#2d2522', '#b84232', 'ANALOG SOUL', '180G PRESSING'],
-      ['#212b40', '#548eb8', 'BLUE HORIZON', 'HI-FI ARCHIVE'],
-      ['#332a1e', '#d69c3e', 'GOLDEN HOUR', 'COLLECTOR EDITION'],
-      ['#1b232e', '#d97a38', 'AUTUMN IN NY', 'MONO · 33 RPM'],
-    ];
-    const sleeveGeo = new THREE.BoxGeometry(0.84, 0.84, 0.018);
-    const edgeMat = new THREE.MeshStandardMaterial({ color: '#d8ceb8', roughness: 0.86 });
-    vintageCovers.forEach(([bg, acc, title, sub], idx) => {
-      const coverTex = this.createVintageSleeveTexture(bg, acc, title, sub, idx);
-      const faceMat = new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.72, metalness: 0.02 });
-      const rec = new THREE.Mesh(sleeveGeo, [edgeMat, edgeMat, edgeMat, edgeMat, faceMat, faceMat]);
-      rec.position.set(idx % 2 === 0 ? -0.01 : 0.015, 0.45, -0.22 + idx * 0.072);
-      rec.rotation.x = -0.14 - idx * 0.012;
-      rec.rotation.z = (idx - 3) * 0.012;
-      rec.castShadow = true;
-      crate.add(rec);
-    });
-
-    this.root.add(crate);
-  }
-
   private refreshClockTexture(): void {
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, '0');
@@ -433,7 +287,6 @@ export class RoomPropsBuilder {
     ctx.fillStyle = '#090504';
     ctx.fillRect(0, 0, 512, 160);
 
-    // Fine dark cathode grid mesh inside Nixie tube
     ctx.strokeStyle = 'rgba(110, 56, 26, 0.32)';
     ctx.lineWidth = 1.5;
     for (let x = 0; x < 512; x += 12) {
@@ -443,7 +296,6 @@ export class RoomPropsBuilder {
       ctx.stroke();
     }
 
-    // Crisp glowing neon-orange Nixie filaments
     ctx.font = '700 108px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -482,7 +334,6 @@ export class RoomPropsBuilder {
     brassTrim.position.y = 0.055;
     clock.add(brassTrim);
 
-    // Dark obsidian smoked cathode backing inside each tube so digits stay razor-sharp against bright windows!
     const darkCoreMat = new THREE.MeshStandardMaterial({ color: '#0c0706', roughness: 0.75, metalness: 0.35 });
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: '#2a1c14',
@@ -507,7 +358,6 @@ export class RoomPropsBuilder {
       clock.add(g);
     }
 
-    // Glowing Nixie readout plane with solid dark backdrop
     const displayMat = new THREE.MeshStandardMaterial({
       map: this.nixieTexture,
       emissive: new THREE.Color('#ff6a14'),
@@ -536,7 +386,6 @@ export class RoomPropsBuilder {
     coaster.castShadow = true;
     group.add(coaster);
 
-    // Warm artisan matte stoneware mug
     const ceramicMat = new THREE.MeshStandardMaterial({
       color: '#c4b8a6',
       roughness: 0.62,
@@ -569,7 +418,6 @@ export class RoomPropsBuilder {
     coffee.position.y = 0.125;
     group.add(coffee);
 
-    // Animated rising translucent steam wisps
     const c = document.createElement('canvas');
     c.width = 64;
     c.height = 64;
@@ -614,7 +462,7 @@ export class RoomPropsBuilder {
       this.lampLight.color.set(colorHex);
     }
     if (this.lampBulbMat) {
-      this.lampBulbMat.emissiveIntensity = Math.max(0.8, intensity * 1.45);
+      this.lampBulbMat.emissiveIntensity = Math.max(0.75, intensity * 1.2);
     }
   }
 

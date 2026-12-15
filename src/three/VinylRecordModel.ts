@@ -354,24 +354,26 @@ export class VinylRecordAssembly {
 
     this.frontMat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(album.palette.primary),
-      roughness: 0.72,
+      roughness: 0.76,
       roughnessMap: paperMaps.roughnessMap,
       bumpMap: paperMaps.bumpMap,
       bumpScale: 0.0024,
-      metalness: 0.015,
+      metalness: 0.01,
+      envMapIntensity: 0.14,
       clearcoat: 0,
-      clearcoatRoughness: 0.68,
+      clearcoatRoughness: 0.8,
     });
 
     this.backMat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(album.palette.secondary),
-      roughness: 0.74,
+      roughness: 0.78,
       roughnessMap: paperMaps.roughnessMap,
       bumpMap: paperMaps.bumpMap,
       bumpScale: 0.0024,
-      metalness: 0.015,
+      metalness: 0.01,
+      envMapIntensity: 0.14,
       clearcoat: 0,
-      clearcoatRoughness: 0.68,
+      clearcoatRoughness: 0.8,
     });
 
     this.spineMat = new THREE.MeshStandardMaterial({
@@ -523,15 +525,16 @@ export class VinylRecordAssembly {
     this.textures = bundle;
     this.frontMat.map = bundle.frontTexture;
     this.frontMat.color.set('#ffffff');
-    this.frontMat.roughness = Math.max(0.6, bundle.jacketRoughness);
-    this.frontMat.clearcoat = Math.min(0.12, bundle.jacketClearcoat);
-    this.frontMat.clearcoatRoughness = 0.68;
+    this.frontMat.roughness = Math.max(0.72, bundle.jacketRoughness);
+    this.frontMat.clearcoat = 0;
+    this.frontMat.envMapIntensity = 0.14;
     this.frontMat.needsUpdate = true;
 
     this.backMat.map = bundle.backTexture;
     this.backMat.color.set('#ffffff');
-    this.backMat.roughness = bundle.jacketRoughness;
-    this.backMat.clearcoat = bundle.jacketClearcoat;
+    this.backMat.roughness = Math.max(0.74, bundle.jacketRoughness);
+    this.backMat.clearcoat = 0;
+    this.backMat.envMapIntensity = 0.14;
     this.backMat.needsUpdate = true;
 
     this.spineMat.map = bundle.spineTexture;

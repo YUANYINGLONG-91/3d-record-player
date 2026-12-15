@@ -2,7 +2,7 @@
 
 <img src="./build/icon.png" alt="AURALIS 3D Record Player Icon" width="96" height="96" />
 
-# AURALIS v3.0 — Cinematic 3D Record Player & Hi-Fi Listening Room
+# AURALIS v3.1 — Cinematic 3D Record Player & Hi-Fi Listening Room
 
 **English** | [简体中文](./README.zh-CN.md)
 
@@ -16,7 +16,7 @@
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 
-*A cinematic Three.js + GLSL 3D vinyl listening room & multi-platform music player — featuring a panoramic architectural window with **5 living exterior worlds**, **custom GLSL Rain-on-Glass** droplets, **HDR Selective Cinema Bloom**, a **4-track procedural ambient sound mixer**, hinged smoked-acrylic dust cover, real-time Nixie tube clock, live audio-reactive tube amp VU meters, one-click shelf poster export, and direct in-app QR login.*
+*A cinematic Three.js + GLSL 3D vinyl listening room & multi-platform music player — featuring a panoramic architectural window with **5 photorealistic ray-parallax exterior vistas**, **optical GLSL Rain-on-Glass refraction**, **HDR Selective Cinema Bloom**, a **4-track procedural ambient sound mixer**, hinged smoked-acrylic dust cover, real-time Nixie tube clock, live audio-reactive tube amp VU meters, one-click shelf poster export, and direct in-app QR login.*
 
 ### Quick Links
 - **Live Web App (GitHub Pages)**: https://yuanyinglong-91.github.io/3d-record-player/
@@ -30,7 +30,7 @@
 
 ---
 
-## 5 Living Panoramic Window Worlds (v3.0)
+## 5 Photorealistic Panoramic Window Worlds (v3.1)
 
 | 🌃 Rainy Tokyo Jazz Loft (GLSL Rain-on-Glass & Bokeh) | 🌅 Malibu Golden Sunset (Shimmering Ocean & Sunbeams) |
 | :---: | :---: |
@@ -52,15 +52,15 @@
 
 ## Key Features
 
-### 1. Panoramic Window Diorama & 5 Living GLSL Exterior Worlds
+### 1. Panoramic Window Diorama & 5 Photorealistic Ray-Parallax Worlds
 - **Architectural Mullioned Window & Pleated Curtains**: A full panoramic black-steel mullioned window carved cleanly into the slatted walnut back wall, framed by draped woven-linen curtains and twin brass suspension rods holding the 3-hero gallery ledge.
-- **Custom GLSL Rain-on-Glass Shader**: Organic gravity-driven sliding raindrop beads, slender glossy moisture trails, cold-glass micro-condensation, and warm/cool street bokeh refraction glints — paired with outdoor slanted 3D rain streaks and occasional distant lightning.
+- **Exact Ray-Parallax Photography + Optical GLSL Rain-on-Glass**: Five high-resolution photographic exterior vistas (`Tokyo Rain`, `Malibu Sunset`, `Nordic Aurora`, `Kyoto Zen Garden`, `Cyber Nightscape`) projected via exact 3D camera ray-plane intersection for real depth parallax as you orbit. In rainy modes, gravity-driven sliding droplets physically refract the real city lights behind softly misted glass and wipe crystal-clear vertical tracks.
 - **HDR Multisampled Selective Cinema Bloom**: True `HalfFloatType` MSAA `EffectComposer` + `UnrealBloomPass` + `OutputPass` tuned with a high luminance threshold so glowing vacuum tube filaments, Nixie clock digits, neon frame tubes, and the setting sun emit silky cinematic bloom while every album sleeve stays razor-sharp.
 
 ### 2. High-Detail Audiophile Hardware & Organic Living Room Props
 - **Direct-Drive Turntable with Hinged Smoked-Acrylic Dust Cover**: Smoothly animates open/closed (`Scene Studio` toggle), paired with a crimson Moving-Coil cartridge, 72-dot `InstancedMesh` stroboscope platter, machined brass clamp, 45 RPM adapter puck, and live-tracking S-shaped tonearm.
 - **AURALIS MODEL-88 Tube Amplifier**: Four clearcoated glass vacuum tubes with internal copper anode cages, brass guard rail, glowing tungsten filaments, braided speaker cables, and **dual audio-reactive analog VU meters**.
-- **Living Room Craftsmanship**: Real-time glowing **Nixie Tube Clock** displaying your actual local time (`HH:MM`), **artisan stoneware pour-over coffee mug** with rising animated steam wisps, **mid-century satin-brass arc floor lamp**, **veined botanical indoor plant** swaying gently in the breeze, and a **wooden floor collector crate** filled with vintage jazz sleeves.
+- **Living Room Craftsmanship**: Real-time glowing **Nixie Tube Clock** displaying your actual local time (`HH:MM`), **artisan stoneware pour-over coffee mug** with rising animated steam wisps, **mid-century satin-brass arc floor lamp**, and a **veined botanical indoor plant** swaying gently in the breeze.
 
 ### 3. 4-Track Procedural Web Audio Ambient Sound Mixer
 - **Zero External Audio Files Required**: Independently blend **Vinyl Crackle**, **Window Rain**, **Crackling Fireplace Hearth**, and **LFO-Modulated Ocean Waves** (`0%–100%`) directly inside the Scene Studio popover — automatically preset per scene or freely mixed to craft your own study/coding/late-night soundscape.
