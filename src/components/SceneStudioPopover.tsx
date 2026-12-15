@@ -36,6 +36,8 @@ interface SceneStudioPopoverProps {
   onToggleBloom: () => void;
   dustCoverOpen: boolean;
   onToggleDustCover: () => void;
+  videoSpeed: number;
+  onToggleVideoSpeed: () => void;
 }
 
 const SCENE_CARDS: Array<{
@@ -97,6 +99,8 @@ export const SceneStudioPopover: React.FC<SceneStudioPopoverProps> = ({
   onToggleBloom,
   dustCoverOpen,
   onToggleDustCover,
+  videoSpeed,
+  onToggleVideoSpeed,
 }) => {
   const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -299,7 +303,7 @@ export const SceneStudioPopover: React.FC<SceneStudioPopoverProps> = ({
             </div>
           </div>
 
-          <div className={`studio-toggles-row ${scene === 'custom' && customBg ? 'three-col' : ''}`}>
+          <div className="studio-toggles-row">
             <button
               type="button"
               className={`studio-toggle-pill ${bloomEnabled ? 'on' : ''}`}
@@ -315,6 +319,15 @@ export const SceneStudioPopover: React.FC<SceneStudioPopoverProps> = ({
             >
               <Disc3 size={12} />
               <span>{dustCoverOpen ? t('dustCoverOpen') : t('dustCoverClosed')}</span>
+            </button>
+            <button
+              type="button"
+              className={`studio-toggle-pill ${videoSpeed < 0.9 ? 'on' : ''}`}
+              data-video-speed-toggle="true"
+              onClick={onToggleVideoSpeed}
+            >
+              <Film size={12} />
+              <span>{videoSpeed < 0.9 ? t('videoSpeedSlow') : t('videoSpeedNormal')}</span>
             </button>
             {scene === 'custom' && customBg && (
               <button

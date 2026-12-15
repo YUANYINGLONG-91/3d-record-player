@@ -1159,6 +1159,14 @@ export class ShelfEnvironmentBuilder {
     this.windowDiorama?.setCustomTint(tintHex);
   }
 
+  public setVideoPlaybackRate(rate: number): void {
+    this.windowDiorama?.setVideoPlaybackRate(rate);
+  }
+
+  public getWindowVideoDebug() {
+    return this.windowDiorama?.getActiveVideoDebug() ?? null;
+  }
+
   public setAmbiance(mode: RoomAmbianceMode): void {
     this.ambiance = mode;
     this.windowDiorama?.setMode(mode);

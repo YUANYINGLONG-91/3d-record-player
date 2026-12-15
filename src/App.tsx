@@ -84,6 +84,7 @@ export function App() {
   const [sceneStudioOpen, setSceneStudioOpen] = useState(false);
   const [bloomEnabled, setBloomEnabled] = useState(true);
   const [dustCoverOpen, setDustCoverOpen] = useState(true);
+  const [videoSpeed, setVideoSpeed] = useState<number>(0.5);
   const [ambientMixer, setAmbientMixer] = useState<AmbientMixerLevels>({
     crackle: 0.55,
     rain: 0,
@@ -567,6 +568,12 @@ export function App() {
     engineRef.current?.setDustCoverOpen(next);
   };
 
+  const handleToggleVideoSpeed = () => {
+    const next = videoSpeed < 0.9 ? 1.0 : 0.5;
+    setVideoSpeed(next);
+    engineRef.current?.setVideoPlaybackRate(next);
+  };
+
   const handleSaveAlbum = (record: AlbumRecord) => {
     setAlbums((prev) => {
       const exists = prev.some((a) => a.id === record.id);
@@ -1024,6 +1031,8 @@ export function App() {
             onToggleBloom={handleToggleBloom}
             dustCoverOpen={dustCoverOpen}
             onToggleDustCover={handleToggleDustCover}
+            videoSpeed={videoSpeed}
+            onToggleVideoSpeed={handleToggleVideoSpeed}
           />
           <button
             type="button"

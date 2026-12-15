@@ -185,6 +185,7 @@ export class VinylShelfEngine {
       selectedId: this.selectedId,
       playingId: this.playingId,
       isPlaying: this.isPlaying,
+      windowVideo: this.shelfBuilder.getWindowVideoDebug(),
       drawCalls: this.renderer.info.render.calls,
       triangles: this.renderer.info.render.triangles,
       geometries: this.renderer.info.memory.geometries,
@@ -332,6 +333,10 @@ export class VinylShelfEngine {
     if (this.ambiance === 'custom') {
       this.rimLight.color.set(tintHex);
     }
+  }
+
+  public setVideoPlaybackRate(rate: number): void {
+    this.shelfBuilder.setVideoPlaybackRate(rate);
   }
 
   public setBloomEnabled(enabled: boolean): void {

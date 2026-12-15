@@ -2,7 +2,7 @@
 
 <img src="./build/icon.png" alt="AURALIS 3D Record Player Icon" width="96" height="96" />
 
-# AURALIS v3.2 — Cinematic 3D Record Player & Hi-Fi Listening Room
+# AURALIS v3.3 — Cinematic 3D Record Player & Hi-Fi Listening Room
 
 **English** | [简体中文](./README.zh-CN.md)
 
@@ -16,7 +16,7 @@
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 
-*A cinematic Three.js + GLSL 3D vinyl listening room & multi-platform music player — featuring a panoramic architectural window with **5 animated photorealistic vistas**, **custom user photo / live looping MP4 & WebM video background import**, **optical GLSL Rain-on-Glass refraction**, **HDR Selective Cinema Bloom**, a **4-track procedural ambient sound mixer**, hinged smoked-acrylic dust cover, real-time Nixie tube clock, live audio-reactive tube amp VU meters, one-click shelf poster export, and direct in-app QR login.*
+*A cinematic Three.js + GLSL 3D vinyl listening room & multi-platform music player — featuring a panoramic architectural window with **5 real 0.5× slow-motion seamless-looping live video worlds**, **custom user photo / MP4 & WebM video import**, **optical GLSL Rain-on-Glass refraction**, **HDR Selective Cinema Bloom**, a **4-track procedural ambient sound mixer**, hinged smoked-acrylic dust cover, real-time Nixie tube clock, live audio-reactive tube amp VU meters, and direct in-app QR login.*
 
 ### Quick Links
 - **Live Web App (GitHub Pages)**: https://yuanyinglong-91.github.io/3d-record-player/
@@ -30,7 +30,7 @@
 
 ---
 
-## 5 Animated Photorealistic Window Worlds & Custom Video Import (v3.2)
+## 5 Real Live-Video Panoramic Window Worlds (v3.3)
 
 | 🌃 Rainy Tokyo Jazz Loft (GLSL Rain-on-Glass & Bokeh) | 🌅 Malibu Golden Sunset (Shimmering Ocean & Sunbeams) |
 | :---: | :---: |
@@ -54,7 +54,7 @@
 
 ### 1. Panoramic Window Diorama & 5 Photorealistic Ray-Parallax Worlds
 - **Architectural Mullioned Window & Pleated Curtains**: A full panoramic black-steel mullioned window carved cleanly into the slatted walnut back wall, framed by draped woven-linen curtains and twin brass suspension rods holding the 3-hero gallery ledge.
-- **Exact Ray-Parallax Living Photography + Optical GLSL Rain-on-Glass**: Five high-resolution photographic exterior vistas animated in real time (rolling Pacific ocean waves & gliding seabirds, drifting Tokyo rain clouds & wet street traffic streaks, flowing Nordic aurora & dual-depth wind-blown snow, ground-anchored wind-swaying Kyoto bamboo & sunlit motes, rising neon canyon steam) projected via exact 3D camera ray-plane intersection.
+- **5 Real 0.5× Slow-Motion Live Video Worlds with Zero-Jump A/B Crossfade Looping**: Genuine cinematic video footage plays live inside the recessed 3D panoramic window via `THREE.VideoTexture` with dual-deck A/B seamless crossfade looping (no loop cuts!) and a `0.5× / 1.0×` speed toggle — real breaking Malibu sunset waves, real Tokyo midnight rain & traffic, real swirling Nordic aurora & snowfall, real swaying Kyoto bamboo garden, and real steaming neon canyon.
 - **Custom Background Import (Photos + Live Looping MP4 / WebM Videos)**: Import your own favorite photo or live looping `.mp4` / `.webm` video (e.g. Wallpaper Engine loops) right inside the Scene Studio panel — auto-adapts room lighting & curtain tint, supports toggling optical **Glass Rain FX** on top of any custom background, and persists locally via IndexedDB.
 - **HDR Multisampled Selective Cinema Bloom**: True `HalfFloatType` MSAA `EffectComposer` + `UnrealBloomPass` + `OutputPass` tuned with a high luminance threshold so glowing vacuum tube filaments, Nixie clock digits, neon frame tubes, and the setting sun emit silky cinematic bloom while every album sleeve stays razor-sharp.
 

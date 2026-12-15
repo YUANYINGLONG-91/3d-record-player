@@ -177,6 +177,8 @@ const DICT = {
     sceneCustomReplace: 'Replace background',
     sceneCustomClear: 'Remove custom background',
     customRainToggle: 'Glass Rain FX',
+    videoSpeedSlow: 'Speed: 0.5×',
+    videoSpeedNormal: 'Speed: 1.0×',
   },
   zh: {
     pageTitle: 'AURALIS — 高精度 3D 唱片播放器与试听室',
@@ -350,6 +352,8 @@ const DICT = {
     sceneCustomReplace: '更换自定义背景',
     sceneCustomClear: '清除自定义背景',
     customRainToggle: '叠加玻璃雨滴',
+    videoSpeedSlow: '窗景 0.5× 慢放',
+    videoSpeedNormal: '窗景 1.0× 原速',
   },
 } as const;
 
