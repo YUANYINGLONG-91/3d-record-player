@@ -22,6 +22,17 @@ function vinylApiProxyPlugin(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [react(), vinylApiProxyPlugin()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/three')) return 'three-vendor';
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) return 'react-vendor';
+          if (id.includes('node_modules/lucide-react')) return 'icons-vendor';
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
   },

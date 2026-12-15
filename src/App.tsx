@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Camera,
+  CloudRain,
   Disc3,
   Grid2x2,
   Languages,
@@ -10,10 +11,15 @@ import {
   Radio,
   RotateCcw,
   Search,
+  Share2,
   Sparkles,
   Square,
+  Sun,
   Upload,
+  Volume2,
+  VolumeX,
   X,
+  Zap,
 } from 'lucide-react';
 import type {
   AlbumRecord,
@@ -21,6 +27,7 @@ import type {
   NeteaseUserProfile,
   PlaybackMode,
   QQUserProfile,
+  RoomAmbianceMode,
   ShelfLayoutMode,
   ShelfMaterialTheme,
   SpotifyUserProfile,
@@ -52,6 +59,8 @@ import { AlbumInspectorDrawer } from './components/AlbumInspectorDrawer';
 import { TurntableBar } from './components/TurntableBar';
 import { MusicAccountsModal } from './components/MusicAccountsModal';
 import { LyricsOverlay } from './components/LyricsOverlay';
+import { SharePosterModal } from './components/SharePosterModal';
+import { buildAlbumFromLocalAudioFiles, extractDroppedFilesAndFolder } from './utils/localAudioParser';
 
 const PLAYBACK_MODES: PlaybackMode[] = ['sequential', 'repeat-all', 'repeat-one', 'shuffle'];
 
@@ -65,6 +74,8 @@ export function App() {
   const [loaded, setLoaded] = useState(false);
 
   const [theme, setTheme] = useState<ShelfMaterialTheme>('walnut-brass');
+  const [ambiance, setAmbiance] = useState<RoomAmbianceMode>('golden-studio');
+  const [rainSoundOn, setRainSoundOn] = useState(false);
   const [layoutMode, setLayoutMode] = useState<ShelfLayoutMode>('collector-rack');
   const [qualityMode, setQualityMode] = useState<RenderQualityMode>('ultra');
 
@@ -84,6 +95,7 @@ export function App() {
   const [searchTab, setSearchTab] = useState<'online' | 'shelf'>('online');
   const [uploadOpen, setUploadOpen] = useState(false);
   const [accountsOpen, setAccountsOpen] = useState(false);
+  const [posterOpen, setPosterOpen] = useState(false);
 
   // Connected music accounts
   const [neteaseProfile, setNeteaseProfile] = useState<NeteaseUserProfile | null>(null);
@@ -232,6 +244,7 @@ export function App() {
   const playAlbumRef = useRef<(album: AlbumRecord, trackIdx?: number) => void>(() => {});
   const toggleTurntableRef = useRef<() => void>(() => {});
   const handleTrackEndedRef = useRef<() => void>(() => {});
+  const stepTrackRef = useRef<(dir: 1 | -1) => void>(() => {});
 
   const handlePlayAlbum = useCallback((album: AlbumRecord, trackIdx = 0) => {
     const safeIdx = Math.max(0, Math.min(album.tracks.length - 1, trackIdx));
@@ -266,6 +279,27 @@ export function App() {
       handlePlayAlbum(playingAlbum, 0);
     }
   };
+
+  stepTrackRef.current = (dir) => {
+    if (!playingAlbum || playingAlbum.tracks.length === 0) {
+      const target = selectedAlbum ?? albums[0];
+      if (target) handlePlayAlbum(target, 0);
+      return;
+    }
+    const len = playingAlbum.tracks.length;
+    const next = (playingTrackIdx + dir + len) % len;
+    handlePlayAlbum(playingAlbum, next);
+  };
+
+  // Subscribe to Electron System Tray & Hardware Global Media Keys
+  useEffect(() => {
+    const unsub = window.auralisDesktop?.onMediaAction?.((action) => {
+      if (action === 'toggle-play') toggleTurntableRef.current();
+      else if (action === 'next') stepTrackRef.current(1);
+      else if (action === 'prev') stepTrackRef.current(-1);
+    });
+    return () => unsub?.();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -422,6 +456,20 @@ export function App() {
     void savePreferences({ theme, layoutMode: nextMode });
   };
 
+  const handleChangeAmbiance = (nextMode: RoomAmbianceMode) => {
+    setAmbiance(nextMode);
+    engineRef.current?.setAmbiance(nextMode);
+    const shouldRain = nextMode === 'rainy-midnight';
+    setRainSoundOn(shouldRain);
+    audioRef.current?.setRainAmbience(shouldRain);
+  };
+
+  const handleToggleRainSound = () => {
+    const next = !rainSoundOn;
+    setRainSoundOn(next);
+    audioRef.current?.setRainAmbience(next);
+  };
+
   const handleSaveAlbum = (record: AlbumRecord) => {
     setAlbums((prev) => {
       const exists = prev.some((a) => a.id === record.id);
@@ -483,7 +531,24 @@ export function App() {
   const handleViewportDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setIsViewportDragging(false);
-    const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'));
+    const { files, folderName } = await extractDroppedFilesAndFolder(e.dataTransfer);
+    if (files.length === 0) return;
+
+    // 1. If dropped a local audio folder or MP3/FLAC/WAV tracks -> press entire local album and spin!
+    const localAlbum = await buildAlbumFromLocalAudioFiles(files, folderName);
+    if (localAlbum) {
+      handleAddAlbums([localAlbum], true);
+      showSyncToast(
+        lang === 'zh'
+          ? `已压制本地专辑《${localAlbum.title}》（${localAlbum.tracks.length} 首）并上盘播放`
+          : `Pressed local album "${localAlbum.title}" (${localAlbum.tracks.length} tracks) onto 3D vinyl`,
+        false
+      );
+      return;
+    }
+
+    // 2. Otherwise fall back to single cover art drop -> open Upload Studio pre-filled
+    const file = files.find((f) => f.type.startsWith('image/'));
     if (!file) return;
     const coverData = await compressImageFileToDataUrl(file, 1024);
     const img = await loadSafeImage(coverData);
@@ -558,6 +623,14 @@ export function App() {
               <X size={13} />
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Smooth Boot Splash */}
+      {!loaded && (
+        <div className="boot-splash-overlay">
+          <div className="boot-vinyl-spinner" />
+          <span>AURALIS 3D</span>
         </div>
       )}
 
@@ -835,6 +908,75 @@ export function App() {
           <RotateCcw size={12} /> {t('resetCuratedSet')}
         </button>
       </div>
+
+      {/* Bottom-Right Room Ambiance & Share Poster Controls */}
+      <div className="bottom-right-controls">
+        <div className="ambiance-pill" role="group" aria-label="Room Ambiance">
+          <button
+            type="button"
+            className={`amb-btn ${ambiance === 'golden-studio' ? 'active' : ''}`}
+            onClick={() => handleChangeAmbiance('golden-studio')}
+            title={t('ambianceStudio')}
+          >
+            <Sun size={12} />
+            <span>{t('ambianceStudio')}</span>
+          </button>
+          <button
+            type="button"
+            className={`amb-btn rain ${ambiance === 'rainy-midnight' ? 'active' : ''}`}
+            onClick={() => handleChangeAmbiance('rainy-midnight')}
+            title={t('ambianceRain')}
+          >
+            <CloudRain size={12} />
+            <span>{t('ambianceRain')}</span>
+          </button>
+          <button
+            type="button"
+            className={`amb-btn neon ${ambiance === 'neon-vinyl-bar' ? 'active' : ''}`}
+            onClick={() => handleChangeAmbiance('neon-vinyl-bar')}
+            title={t('ambianceNeon')}
+          >
+            <Zap size={12} />
+            <span>{t('ambianceNeon')}</span>
+          </button>
+        </div>
+
+        <div className="bottom-right-action-row">
+          {(ambiance === 'rainy-midnight' || rainSoundOn) && (
+            <button
+              type="button"
+              className={`hint-chip rain-sound-chip ${rainSoundOn ? 'active' : ''}`}
+              onClick={handleToggleRainSound}
+              title={t('rainSound')}
+            >
+              {rainSoundOn ? <Volume2 size={12} /> : <VolumeX size={12} />}
+              <span>{t('rainSound')}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="hint-chip share-poster-chip"
+            onClick={() => {
+              engineRef.current?.selectAlbum(null);
+              setPosterOpen(true);
+            }}
+          >
+            <Share2 size={12} />
+            <span>{t('sharePoster')}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Shareable Editorial 3D Vinyl Shelf Poster Modal */}
+      <SharePosterModal
+        isOpen={posterOpen}
+        albums={albums}
+        defaultCuratorName={
+          neteaseProfile?.nickname || qqProfile?.nickname || spotifyProfile?.displayName || ''
+        }
+        capture3DSnapshot={() => engineRef.current?.captureSnapshotDataUrl() || ''}
+        onClose={() => setPosterOpen(false)}
+      />
 
       {/* Multi-Platform Music Accounts Hub (NetEase + QQ Music + Spotify) */}
       <MusicAccountsModal

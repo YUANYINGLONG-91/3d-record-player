@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, session, shell, Tray } from 'electron';
 import { handleMusicBridgeRequest } from './services/musicServer.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -30,6 +30,8 @@ const MIME_TYPES = {
 };
 
 let mainWindow = null;
+let appTray = null;
+let isQuitting = false;
 let localServer = null;
 let localApiBase = `http://127.0.0.1:${PREFERRED_PORT}`;
 let pendingSpotifyResolve = null;
@@ -184,9 +186,75 @@ function createMainWindow() {
     void mainWindow.loadURL(localApiBase);
   }
 
+  mainWindow.on('close', (e) => {
+    if (!isQuitting && appTray) {
+      e.preventDefault();
+      mainWindow?.hide();
+    }
+  });
+
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
+}
+
+function sendMediaAction(action) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('auralis:media-action', action);
+  }
+}
+
+function setupSystemTrayAndMediaKeys() {
+  const iconPng = path.join(APP_ROOT, 'build', 'icon.png');
+  const iconIco = path.join(APP_ROOT, 'build', 'icon.ico');
+  const iconPath = fs.existsSync(iconPng) ? iconPng : iconIco;
+
+  if (fs.existsSync(iconPath)) {
+    const img = nativeImage.createFromPath(iconPath).resize({ width: 20, height: 20 });
+    appTray = new Tray(img);
+    appTray.setToolTip('AURALIS — 3D Record Player');
+    appTray.setContextMenu(
+      Menu.buildFromTemplate([
+        {
+          label: 'Show AURALIS 3D',
+          click: () => {
+            if (!mainWindow) createMainWindow();
+            mainWindow?.show();
+            mainWindow?.focus();
+          },
+        },
+        { type: 'separator' },
+        { label: 'Play / Pause', click: () => sendMediaAction('toggle-play') },
+        { label: 'Previous Track', click: () => sendMediaAction('prev') },
+        { label: 'Next Track', click: () => sendMediaAction('next') },
+        { type: 'separator' },
+        {
+          label: 'Quit AURALIS',
+          click: () => {
+            isQuitting = true;
+            app.quit();
+          },
+        },
+      ])
+    );
+    appTray.on('click', () => {
+      if (!mainWindow) {
+        createMainWindow();
+      } else if (mainWindow.isVisible()) {
+        mainWindow.focus();
+      } else {
+        mainWindow.show();
+      }
+    });
+  }
+
+  try {
+    globalShortcut.register('MediaPlayPause', () => sendMediaAction('toggle-play'));
+    globalShortcut.register('MediaNextTrack', () => sendMediaAction('next'));
+    globalShortcut.register('MediaPreviousTrack', () => sendMediaAction('prev'));
+  } catch {
+    // Ignore if another media app exclusively locks media keys
+  }
 }
 
 function registerIpcHandlers() {
@@ -324,6 +392,7 @@ app.whenReady().then(async () => {
   await startEmbeddedServer();
   registerIpcHandlers();
   createMainWindow();
+  setupSystemTrayAndMediaKeys();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -332,8 +401,19 @@ app.whenReady().then(async () => {
   });
 });
 
+app.on('before-quit', () => {
+  isQuitting = true;
+});
+
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
+  appTray?.destroy();
+  appTray = null;
+  localServer?.close();
+});
+
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
+  if (process.platform !== 'darwin' && isQuitting) {
     localServer?.close();
     app.quit();
   }

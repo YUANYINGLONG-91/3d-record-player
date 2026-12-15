@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { AlbumRecord, ShelfLayoutMode, ShelfMaterialTheme } from '../types/album';
+import type { AlbumRecord, RoomAmbianceMode, ShelfLayoutMode, ShelfMaterialTheme } from '../types/album';
 import { SHELF_METRICS, ShelfEnvironmentBuilder } from './ShelfBuilder';
 import { TurntableModel } from './TurntableModel';
 import { VinylRecordAssembly } from './VinylRecordModel';
@@ -37,7 +37,12 @@ export class VinylShelfEngine {
 
   private layoutMode: ShelfLayoutMode = 'collector-rack';
   private theme: ShelfMaterialTheme = 'walnut-brass';
+  private ambiance: RoomAmbianceMode = 'golden-studio';
   private qualityMode: RenderQualityMode = 'ultra';
+  private hemiLight!: THREE.HemisphereLight;
+  private keyLight!: THREE.DirectionalLight;
+  private rimLight!: THREE.DirectionalLight;
+  private stageLight!: THREE.SpotLight;
 
   private hoveredId: string | null = null;
   private hoveredTurntable = false;
@@ -154,6 +159,7 @@ export class VinylShelfEngine {
       albumCount: this.orderedIds.length,
       layoutMode: this.layoutMode,
       theme: this.theme,
+      ambiance: this.ambiance,
       qualityMode: this.qualityMode,
       selectedId: this.selectedId,
       playingId: this.playingId,
@@ -166,35 +172,83 @@ export class VinylShelfEngine {
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight('#fff2df', '#1e1b18', 0.44);
-    this.scene.add(hemi);
+    this.hemiLight = new THREE.HemisphereLight('#fff2df', '#1e1b18', 0.44);
+    this.scene.add(this.hemiLight);
 
     // Key studio directional light casting crisp soft shadows
-    const keyLight = new THREE.DirectionalLight('#fff4e4', 2.15);
-    keyLight.position.set(3.8, 6.2, 5.4);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.width = 2048;
-    keyLight.shadow.mapSize.height = 2048;
-    keyLight.shadow.camera.near = 1;
-    keyLight.shadow.camera.far = 18;
-      keyLight.shadow.camera.left = -5.6;
-      keyLight.shadow.camera.right = 5.6;
-      keyLight.shadow.camera.top = 5.8;
-      keyLight.shadow.camera.bottom = -1.5;
-    keyLight.shadow.bias = -0.0004;
-    this.scene.add(keyLight);
+    this.keyLight = new THREE.DirectionalLight('#fff4e4', 2.15);
+    this.keyLight.position.set(3.8, 6.2, 5.4);
+    this.keyLight.castShadow = true;
+    this.keyLight.shadow.mapSize.width = 2048;
+    this.keyLight.shadow.mapSize.height = 2048;
+    this.keyLight.shadow.camera.near = 1;
+    this.keyLight.shadow.camera.far = 18;
+    this.keyLight.shadow.camera.left = -5.6;
+    this.keyLight.shadow.camera.right = 5.6;
+    this.keyLight.shadow.camera.top = 5.8;
+    this.keyLight.shadow.camera.bottom = -1.5;
+    this.keyLight.shadow.bias = -0.0004;
+    this.scene.add(this.keyLight);
 
     // Cool fill/rim light for vinyl specular edges & turntable brushed metal
-    const rimLight = new THREE.DirectionalLight('#9bc4ff', 0.92);
-    rimLight.position.set(-4.6, 4.2, 2.4);
-    this.scene.add(rimLight);
+    this.rimLight = new THREE.DirectionalLight('#9bc4ff', 0.92);
+    this.rimLight.position.set(-4.6, 4.2, 2.4);
+    this.scene.add(this.rimLight);
 
     // Warm foreground accent spotlight for inspection / turntable clarity
-    const stageLight = new THREE.SpotLight('#ffdfb8', 1.75, 13, Math.PI * 0.28, 0.55, 1.15);
-    stageLight.position.set(-0.6, 4.9, 3.9);
-    stageLight.target.position.set(0, 1.9, 0.3);
-    this.scene.add(stageLight);
-    this.scene.add(stageLight.target);
+    this.stageLight = new THREE.SpotLight('#ffdfb8', 1.75, 13, Math.PI * 0.28, 0.55, 1.15);
+    this.stageLight.position.set(-0.6, 4.9, 3.9);
+    this.stageLight.target.position.set(0, 1.9, 0.3);
+    this.scene.add(this.stageLight);
+    this.scene.add(this.stageLight.target);
+  }
+
+  public setAmbiance(mode: RoomAmbianceMode): void {
+    this.ambiance = mode;
+    this.shelfBuilder.setAmbiance(mode);
+
+    if (mode === 'rainy-midnight') {
+      this.scene.background = new THREE.Color('#050914');
+      this.scene.fog = new THREE.Fog('#050914', 9.5, 20);
+      this.hemiLight.color.set('#5e8ef7');
+      this.hemiLight.groundColor.set('#0c111e');
+      this.hemiLight.intensity = 0.48;
+      this.keyLight.color.set('#6da2ff');
+      this.keyLight.intensity = 1.25;
+      this.rimLight.color.set('#2563eb');
+      this.rimLight.intensity = 2.35;
+      this.stageLight.color.set('#ffae52');
+      this.stageLight.intensity = 2.35;
+    } else if (mode === 'neon-vinyl-bar') {
+      this.scene.background = new THREE.Color('#0b0416');
+      this.scene.fog = new THREE.Fog('#0b0416', 9.5, 20);
+      this.hemiLight.color.set('#c084fc');
+      this.hemiLight.groundColor.set('#091326');
+      this.hemiLight.intensity = 0.52;
+      this.keyLight.color.set('#f0abfc');
+      this.keyLight.intensity = 1.75;
+      this.rimLight.color.set('#06b6d4');
+      this.rimLight.intensity = 2.65;
+      this.stageLight.color.set('#e879f9');
+      this.stageLight.intensity = 2.15;
+    } else {
+      this.scene.background = new THREE.Color('#0e0c0a');
+      this.scene.fog = new THREE.Fog('#0e0c0a', 11, 24);
+      this.hemiLight.color.set('#fff2df');
+      this.hemiLight.groundColor.set('#1e1b18');
+      this.hemiLight.intensity = 0.44;
+      this.keyLight.color.set('#fff4e4');
+      this.keyLight.intensity = 2.15;
+      this.rimLight.color.set('#9bc4ff');
+      this.rimLight.intensity = 0.92;
+      this.stageLight.color.set('#ffdfb8');
+      this.stageLight.intensity = 1.75;
+    }
+  }
+
+  public captureSnapshotDataUrl(): string {
+    this.renderer.render(this.scene, this.camera);
+    return this.renderer.domElement.toDataURL('image/png');
   }
 
   private rebuildHitTargets(): void {

@@ -12,6 +12,8 @@ export type ShelfMaterialTheme = 'walnut-brass' | 'obsidian-steel' | 'birch-silv
 
 export type ShelfLayoutMode = 'collector-rack' | 'front-gallery' | 'turntable-stage';
 
+export type RoomAmbianceMode = 'golden-studio' | 'rainy-midnight' | 'neon-vinyl-bar';
+
 export type PlaybackMode = 'sequential' | 'repeat-all' | 'repeat-one' | 'shuffle';
 
 export type NeteaseQualityLevel = 'standard' | 'higher' | 'exhigh' | 'lossless' | 'hires';
@@ -133,6 +135,7 @@ export interface AuralisDesktopBridge {
   apiBase: string;
   openQqLoginWindow: () => Promise<{ cookie: string; profile?: QQUserProfile } | null>;
   openSpotifyAuth: (authUrl: string) => Promise<{ code?: string; error?: string }>;
+  onMediaAction?: (cb: (action: 'toggle-play' | 'next' | 'prev') => void) => () => void;
   windowMinimize: () => void;
   windowMaximize: () => void;
   windowClose: () => void;

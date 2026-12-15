@@ -8,6 +8,11 @@ contextBridge.exposeInMainWorld('auralisDesktop', {
   apiBase,
   openQqLoginWindow: () => ipcRenderer.invoke('auralis:qq-login'),
   openSpotifyAuth: (authUrl) => ipcRenderer.invoke('auralis:spotify-auth', authUrl),
+  onMediaAction: (cb) => {
+    const listener = (_evt, action) => cb(action);
+    ipcRenderer.on('auralis:media-action', listener);
+    return () => ipcRenderer.removeListener('auralis:media-action', listener);
+  },
   windowMinimize: () => ipcRenderer.send('auralis:win-minimize'),
   windowMaximize: () => ipcRenderer.send('auralis:win-maximize'),
   windowClose: () => ipcRenderer.send('auralis:win-close'),

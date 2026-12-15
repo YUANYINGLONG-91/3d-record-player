@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { ShelfMaterialTheme } from '../types/album';
+import type { RoomAmbianceMode, ShelfMaterialTheme } from '../types/album';
 import { getBrushedMetalTextures, getWoodTextures } from './ProceduralTextures';
 
 export interface ShelfLayoutMetrics {
@@ -225,6 +225,12 @@ export class ShelfEnvironmentBuilder {
   private wooferCones: THREE.Mesh[] = [];
   private dustPoints: THREE.Points | null = null;
   private dustBaseY: Float32Array | null = null;
+  private rainLines: THREE.LineSegments | null = null;
+  private rainSpeeds: Float32Array | null = null;
+  private neonBarMesh: THREE.Mesh | null = null;
+  private neonLight: THREE.PointLight | null = null;
+  private ambiance: RoomAmbianceMode = 'golden-studio';
+  private currentTheme: ShelfMaterialTheme = 'walnut-brass';
 
   constructor(theme: ShelfMaterialTheme) {
     this.root.name = 'listening-room-environment';
@@ -312,6 +318,7 @@ export class ShelfEnvironmentBuilder {
     this.buildMonitorSpeaker(3.52, -0.02, -0.18);
     this.buildSpeakerCables();
     this.buildAmbientDustMotes();
+    this.buildAmbianceEffects();
 
     this.root.add(this.shelfGroup);
     this.applyTheme(theme);
@@ -1080,6 +1087,64 @@ export class ShelfEnvironmentBuilder {
     this.root.add(this.dustPoints);
   }
 
+  private buildAmbianceEffects(): void {
+    // 1. Falling 3D Rain Streaks (visible in Rainy Midnight ambiance)
+    const dropCount = 170;
+    const positions = new Float32Array(dropCount * 2 * 3);
+    const speeds = new Float32Array(dropCount);
+    for (let i = 0; i < dropCount; i++) {
+      const x = (Math.random() - 0.5) * 12.0;
+      const y = Math.random() * 6.4;
+      const z = -1.18 + Math.random() * 2.8;
+      const len = 0.16 + Math.random() * 0.18;
+      positions[i * 6] = x;
+      positions[i * 6 + 1] = y;
+      positions[i * 6 + 2] = z;
+      positions[i * 6 + 3] = x - 0.03;
+      positions[i * 6 + 4] = y - len;
+      positions[i * 6 + 5] = z;
+      speeds[i] = 3.2 + Math.random() * 2.4;
+    }
+    const rainGeo = new THREE.BufferGeometry();
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const rainMat = new THREE.LineBasicMaterial({
+      color: '#9ec5ff',
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
+    this.rainLines = new THREE.LineSegments(rainGeo, rainMat);
+    this.rainLines.visible = false;
+    this.rainSpeeds = speeds;
+    this.root.add(this.rainLines);
+
+    // 2. Cyber Neon Wall Light Tube (visible in Neon Vinyl Bar ambiance)
+    const neonMat = new THREE.MeshStandardMaterial({
+      color: '#f0abfc',
+      emissive: '#d946ef',
+      emissiveIntensity: 3.2,
+      roughness: 0.2,
+    });
+    this.neonBarMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 5.4, 16), neonMat);
+    this.neonBarMesh.rotation.z = Math.PI / 2;
+    this.neonBarMesh.position.set(0, 4.44, -1.16);
+    this.neonBarMesh.visible = false;
+    this.root.add(this.neonBarMesh);
+
+    this.neonLight = new THREE.PointLight('#d946ef', 2.8, 10.5, 1.15);
+    this.neonLight.position.set(0, 4.2, -0.35);
+    this.neonLight.visible = false;
+    this.root.add(this.neonLight);
+  }
+
+  public setAmbiance(mode: RoomAmbianceMode): void {
+    this.ambiance = mode;
+    if (this.rainLines) this.rainLines.visible = mode === 'rainy-midnight';
+    if (this.neonBarMesh) this.neonBarMesh.visible = mode === 'neon-vinyl-bar';
+    if (this.neonLight) this.neonLight.visible = mode === 'neon-vinyl-bar';
+    this.applyTheme(this.currentTheme);
+  }
+
   public setAudioEnergy(energy: number): void {
     const e = Math.max(0, Math.min(1, energy));
     this.ledStripMat.emissiveIntensity = 2.0 + e * 1.15;
@@ -1095,6 +1160,28 @@ export class ShelfEnvironmentBuilder {
         posAttr.setY(i, this.dustBaseY[i] + Math.sin(now * 0.45 + i * 0.85) * 0.06);
       }
       posAttr.needsUpdate = true;
+    }
+
+    if (this.rainLines && this.rainLines.visible && this.rainSpeeds) {
+      const posAttr = this.rainLines.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const dtStep = 0.016;
+      for (let i = 0; i < this.rainSpeeds.length; i++) {
+        const spd = this.rainSpeeds[i] * dtStep;
+        let y0 = posAttr.getY(i * 2) - spd;
+        let y1 = posAttr.getY(i * 2 + 1) - spd;
+        if (y0 < 0.05) {
+          const len = Math.max(0.14, y0 - y1);
+          y0 = 6.2 + Math.random() * 0.6;
+          y1 = y0 - len;
+        }
+        posAttr.setY(i * 2, y0);
+        posAttr.setY(i * 2 + 1, y1);
+      }
+      posAttr.needsUpdate = true;
+    }
+
+    if (this.neonLight && this.neonLight.visible) {
+      this.neonLight.intensity = 1.65 + e * 1.1;
     }
     this.vuNeedles.forEach((needle, idx) => {
       const stereoVar = idx === 0 ? Math.sin(now * 7.3) * 0.08 : Math.cos(now * 6.7) * 0.08;
@@ -1114,6 +1201,7 @@ export class ShelfEnvironmentBuilder {
   }
 
   public applyTheme(theme: ShelfMaterialTheme): void {
+    this.currentTheme = theme;
     const woodKey = theme === 'birch-silver' ? 'birch' : theme === 'obsidian-steel' ? 'ebony' : 'walnut';
     const maps = getWoodTextures(woodKey);
     this.woodMat.map = maps.map;
@@ -1148,6 +1236,16 @@ export class ShelfEnvironmentBuilder {
       this.ledStripMat.emissive.set('#ffaa44');
       this.ledStripMat.color.set('#ffe0b0');
       this.shelfLights.forEach((l) => l.color.set('#ffbe78'));
+    }
+
+    // Ambiance color accent overrides on cabinet LEDs
+    if (this.ambiance === 'rainy-midnight') {
+      this.ledStripMat.emissive.set('#ff9b3d');
+      this.shelfLights.forEach((l) => l.color.set('#ffba73'));
+    } else if (this.ambiance === 'neon-vinyl-bar') {
+      this.ledStripMat.emissive.set('#22d3ee');
+      this.ledStripMat.color.set('#cffafe');
+      this.shelfLights.forEach((l) => l.color.set('#67e8f9'));
     }
   }
 }

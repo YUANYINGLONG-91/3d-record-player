@@ -27,6 +27,9 @@ export class VinylAudioEngine {
   private ctx: AudioContext | null = null;
   private crackleSource: AudioBufferSourceNode | null = null;
   private crackleGain: GainNode | null = null;
+  private rainSource: AudioBufferSourceNode | null = null;
+  private rainGain: GainNode | null = null;
+  private rainVolume = 0.38;
   private synthGain: GainNode | null = null;
   private synthOscs: OscillatorNode[] = [];
   private synthInterval = 0;
@@ -116,6 +119,107 @@ export class VinylAudioEngine {
         this.ctx.currentTime,
         0.06
       );
+    }
+  }
+
+  public setRainAmbience(enabled: boolean, level?: number): void {
+    if (typeof level === 'number') {
+      this.rainVolume = Math.max(0, Math.min(1, level));
+    }
+    if (enabled) {
+      this.startRainAmbience();
+    } else {
+      this.stopRainAmbience();
+    }
+  }
+
+  private startRainAmbience(): void {
+    try {
+      const ctx = this.ensureContext();
+      if (this.rainSource && this.rainGain) {
+        this.rainGain.gain.setTargetAtTime(this.rainVolume * 0.24, ctx.currentTime, 0.25);
+        return;
+      }
+
+      // 4-second seamless stereo rain ambience buffer (warm pink noise + soft window raindrop patters)
+      const length = ctx.sampleRate * 4;
+      const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const out = buffer.getChannelData(ch);
+        let b0 = 0;
+        let b1 = 0;
+        let b2 = 0;
+        let b3 = 0;
+        let b4 = 0;
+        let b5 = 0;
+        let b6 = 0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+          b6 = white * 0.115926;
+
+          const drop = Math.random() < 0.00028 ? (Math.random() * 2 - 1) * 0.24 : 0;
+          const edge = Math.min(1, i / 2048, (length - 1 - i) / 2048);
+          out[i] = (pink + drop) * edge;
+        }
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.value = 1650;
+      lowpass.Q.value = 0.5;
+
+      const highpass = ctx.createBiquadFilter();
+      highpass.type = 'highpass';
+      highpass.frequency.value = 180;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(this.rainVolume * 0.24, ctx.currentTime + 0.55);
+
+      src.connect(highpass);
+      highpass.connect(lowpass);
+      lowpass.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+
+      this.rainSource = src;
+      this.rainGain = gain;
+    } catch {
+      // Ignore if AudioContext cannot start before user gesture
+    }
+  }
+
+  private stopRainAmbience(): void {
+    if (this.rainGain && this.ctx) {
+      try {
+        this.rainGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.15);
+      } catch {
+        // ignore
+      }
+    }
+    const oldSrc = this.rainSource;
+    this.rainSource = null;
+    this.rainGain = null;
+    if (oldSrc) {
+      setTimeout(() => {
+        try {
+          oldSrc.stop();
+          oldSrc.disconnect();
+        } catch {
+          // ignore
+        }
+      }, 260);
     }
   }
 
@@ -439,6 +543,7 @@ export class VinylAudioEngine {
 
   public dispose(): void {
     this.stop(false);
+    this.stopRainAmbience();
     if (this.ctx) {
       void this.ctx.close();
       this.ctx = null;
