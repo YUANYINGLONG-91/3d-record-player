@@ -180,11 +180,11 @@ export class NowPlayingEaselModel {
     }
   }
 
-  public update(dt: number): void {
+  public update(dt: number, suppressedByHeroStage = false): void {
     const k = 1 - Math.exp(-11.5 * dt);
     this.pulseOffset *= Math.exp(-9.0 * dt);
 
-    if (!this.active) {
+    if (!this.active || suppressedByHeroStage) {
       const s = THREE.MathUtils.lerp(this.root.scale.x, 0.01, k);
       this.root.scale.setScalar(s);
       if (s < 0.03) {

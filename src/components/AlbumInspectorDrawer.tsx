@@ -67,7 +67,14 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
   const totalCount = Math.max(album.trackCount || 0, album.tracks.length);
 
   return (
-    <aside className="inspector-drawer" aria-label="Album 3D Inspector">
+    <aside
+      className="inspector-drawer"
+      aria-label="Album 3D Inspector"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onReturnToShelf();
+      }}
+    >
       <div className="inspector-header">
         <span className="eyebrow">
           {t('inspectorEyebrow')} · {album.catalogNo}

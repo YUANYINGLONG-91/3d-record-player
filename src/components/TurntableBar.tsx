@@ -12,10 +12,12 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  Sparkles,
   Volume2,
 } from 'lucide-react';
-import type { AlbumRecord, LyricDisplayMode, PlaybackMode } from '../types/album';
+import type { AlbumRecord, PlaybackMode } from '../types/album';
 import type { StreamSourceKind } from '../audio/VinylAudioEngine';
+import type { SpatialLyricDensity } from '../three/SpatialFloatingLyrics3D';
 import { getActiveTrackAlbumLabel, getActiveTrackCoverUrl } from '../utils/albumHelpers';
 import { useI18n, type TranslationKey } from '../i18n/I18nContext';
 
@@ -28,7 +30,8 @@ interface TurntableBarProps {
   currentTime: number;
   duration: number;
   streamSource: StreamSourceKind;
-  lyricMode: LyricDisplayMode;
+  spatialLyricDensity: SpatialLyricDensity;
+  cinemaStageEnabled: boolean;
   isDesktop?: boolean;
   desktopLyricsOpen?: boolean;
   playbackMode: PlaybackMode;
@@ -39,7 +42,8 @@ interface TurntableBarProps {
   onPrevTrack: () => void;
   onNextTrack: () => void;
   onCyclePlaybackMode: () => void;
-  onCycleLyricMode: () => void;
+  onCycleSpatialLyricDensity: () => void;
+  onToggleCinemaStage: () => void;
   onToggleDesktopLyrics?: () => void;
   onSeek: (progress: number) => void;
   onChangeVolume: (v: number) => void;
@@ -78,7 +82,8 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
   currentTime,
   duration,
   streamSource,
-  lyricMode,
+  spatialLyricDensity,
+  cinemaStageEnabled,
   isDesktop = false,
   desktopLyricsOpen = false,
   playbackMode,
@@ -89,7 +94,8 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
   onPrevTrack,
   onNextTrack,
   onCyclePlaybackMode,
-  onCycleLyricMode,
+  onCycleSpatialLyricDensity,
+  onToggleCinemaStage,
   onToggleDesktopLyrics,
   onSeek,
   onChangeVolume,
@@ -116,15 +122,21 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
   const albumLabel = getActiveTrackAlbumLabel(album, track);
 
   const lyricBtnLabel =
-    lyricMode === 'stage'
+    spatialLyricDensity === 'triple'
       ? lang === 'zh'
-        ? '舞台词'
-        : 'Stage'
-      : lyricMode === 'subtitle'
+        ? '悬浮词'
+        : '3D Lyrics'
+      : spatialLyricDensity === 'single'
         ? lang === 'zh'
-          ? '字幕词'
-          : 'Sub'
-        : t('lyrics');
+          ? '单行词'
+          : '1-Line'
+        : spatialLyricDensity === 'cinema'
+          ? lang === 'zh'
+            ? '5行词'
+            : '5-Line'
+          : lang === 'zh'
+            ? '词:关'
+            : 'Off';
 
   return (
     <div className="turntable-bar active">
@@ -203,12 +215,26 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
       <div className="bar-extras">
         <button
           type="button"
-          className={`crackle-toggle ${lyricMode !== 'off' ? 'on' : ''}`}
-          onClick={onCycleLyricMode}
+          className={`crackle-toggle ${cinemaStageEnabled ? 'on' : ''}`}
+          onClick={onToggleCinemaStage}
           title={
             lang === 'zh'
-              ? '点击循环切换：电影字幕条 → 黑胶沉浸歌词舞台 → 隐藏'
-              : 'Cycle lyrics: Subtitle Ribbon -> Vinyl Stage -> Off'
+              ? '一键切换：播放态巨幅旋转黑胶舞台 ↔ 经典实拍窗景模式'
+              : 'Toggle: Playing 3D Vinyl Stage <-> Window Room Mode'
+          }
+        >
+          <Sparkles size={13} />
+          <span>{cinemaStageEnabled ? (lang === 'zh' ? '黑胶舞台' : 'Stage') : lang === 'zh' ? '窗景室' : 'Window'}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`crackle-toggle ${spatialLyricDensity !== 'off' ? 'on' : ''}`}
+          onClick={onCycleSpatialLyricDensity}
+          title={
+            lang === 'zh'
+              ? '切换 3D 空间悬浮歌词行数（3行 → 单行 → 5行 → 关闭）'
+              : 'Cycle 3D Floating Lyrics (3-Line -> 1-Line -> 5-Line -> Off)'
           }
         >
           <MessageSquareQuote size={13} />

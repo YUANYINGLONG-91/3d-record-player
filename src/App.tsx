@@ -23,7 +23,6 @@ import type {
   AlbumRecord,
   AmbientMixerLevels,
   CustomWindowBackground,
-  LyricDisplayMode,
   MusicPlatformId,
   NeteaseUserProfile,
   PlaybackMode,
@@ -42,6 +41,7 @@ import {
 } from './services/customBackgroundStore';
 import { CURATED_ALBUMS } from './data/curatedAlbums';
 import { VinylShelfEngine, type RenderQualityMode } from './three/VinylShelfEngine';
+import type { SpatialLyricDensity } from './three/SpatialFloatingLyrics3D';
 import { VinylAudioEngine, type PlaybackSnapshot } from './audio/VinylAudioEngine';
 import { findActiveLyricIndex } from './audio/lyricsParser';
 import {
@@ -76,13 +76,12 @@ import { AlbumInspectorDrawer } from './components/AlbumInspectorDrawer';
 import { LibraryDrawer } from './components/LibraryDrawer';
 import { TurntableBar } from './components/TurntableBar';
 import { MusicAccountsModal } from './components/MusicAccountsModal';
-import { LyricsOverlay } from './components/LyricsOverlay';
 import { SharePosterModal } from './components/SharePosterModal';
 import { SceneStudioPopover } from './components/SceneStudioPopover';
 import { buildAlbumFromLocalAudioFiles, extractDroppedFilesAndFolder } from './utils/localAudioParser';
 
 const PLAYBACK_MODES: PlaybackMode[] = ['sequential', 'repeat-all', 'repeat-one', 'shuffle'];
-const LYRIC_MODES: LyricDisplayMode[] = ['subtitle', 'stage', 'off'];
+const SPATIAL_LYRIC_DENSITIES: SpatialLyricDensity[] = ['triple', 'single', 'cinema', 'off'];
 
 export function App() {
   const { lang, toggleLang, t } = useI18n();
@@ -143,11 +142,18 @@ export function App() {
   const [droppedFileAlbum, setDroppedFileAlbum] = useState<AlbumRecord | null>(null);
   const [isViewportDragging, setIsViewportDragging] = useState(false);
 
-  // Playback & 3-Mode Lyrics state
+  // Playback & v5.0 3D Vinyl Stage + MineRadio Spatial Floating Lyrics state
   const [playingAlbum, setPlayingAlbum] = useState<AlbumRecord | null>(null);
   const [playingTrackIdx, setPlayingTrackIdx] = useState(0);
   const [playbackMode, setPlaybackMode] = useState<PlaybackMode>('repeat-all');
-  const [lyricMode, setLyricMode] = useState<LyricDisplayMode>('subtitle');
+  const [cinemaStageEnabled, setCinemaStageEnabled] = useState<boolean>(() => {
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('vinylfm_cinema_stage_v5') : null;
+    return saved !== '0';
+  });
+  const [spatialLyricDensity, setSpatialLyricDensity] = useState<SpatialLyricDensity>(() => {
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('vinylfm_lyric_density_v5') : null;
+    return saved === 'single' || saved === 'cinema' || saved === 'off' ? saved : 'triple';
+  });
   const [desktopLyricsOpen, setDesktopLyricsOpen] = useState(false);
   const [playback, setPlayback] = useState<PlaybackSnapshot>({
     isPlaying: false,
@@ -518,10 +524,6 @@ export function App() {
           if (!active) return;
           playAlbumRef.current(album, 0, { dockToEasel: true });
         },
-        onQuickPlayAlbum: (album) => {
-          if (!active) return;
-          playAlbumRef.current(album, 0, { dockToEasel: true });
-        },
         onInspectPlaying: () => {
           if (!active) return;
           if (playingAlbumRef.current) {
@@ -538,6 +540,8 @@ export function App() {
         },
       });
       engine.setEnergyProvider(() => audio.getLiveEnergy());
+      engine.setCinemaStageEnabled(cinemaStageEnabled);
+      engine.setSpatialLyricDensity(spatialLyricDensity);
       engineRef.current = engine;
     }
 
@@ -633,10 +637,30 @@ export function App() {
     engineRef.current?.setAlbums(pageAlbums, dir);
   }, [pageAlbums, loaded]);
 
-  // Push live playback state + ACTUAL PLAYING TRACK (for real song cover on Easel & Turntable label!)
+  // Push live playback state + timing + ACTUAL PLAYING TRACK to 3D Engine (Hero Vinyl Stage + Easel + Turntable + 3D Floating Lyrics!)
   useEffect(() => {
-    engineRef.current?.setPlaybackState(playingAlbum, activeTrack, playback.isPlaying, playback.progress);
-  }, [playingAlbum, activeTrack, playback.isPlaying, playback.progress]);
+    engineRef.current?.setPlaybackState(
+      playingAlbum,
+      activeTrack,
+      playback.isPlaying,
+      playback.progress,
+      playback.currentTime,
+      playback.duration,
+      playback.loading
+    );
+  }, [
+    playingAlbum,
+    activeTrack,
+    playback.isPlaying,
+    playback.loading,
+    playback.progress,
+    playback.currentTime,
+    playback.duration,
+  ]);
+
+  useEffect(() => {
+    engineRef.current?.setLyricsData(playback.lyrics);
+  }, [playback.lyrics]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -664,7 +688,6 @@ export function App() {
         else if (uploadOpen) setUploadOpen(false);
         else if (accountsOpen) setAccountsOpen(false);
         else if (posterOpen) setPosterOpen(false);
-        else if (lyricMode === 'stage') setLyricMode('subtitle');
         else if (libraryOpen) setLibraryOpen(false);
         else if (selectedAlbum) engineRef.current?.selectAlbum(null);
       } else if (e.key === ' ' && playingAlbum) {
@@ -686,7 +709,6 @@ export function App() {
     uploadOpen,
     accountsOpen,
     posterOpen,
-    lyricMode,
     libraryOpen,
     selectedAlbum,
     playingAlbum,
@@ -1172,7 +1194,7 @@ export function App() {
       />
 
       {/* Hover Peek Tooltip */}
-      {hoveredAlbum && hoveredAlbum.album.id !== selectedAlbum?.id && lyricMode !== 'stage' && (
+      {hoveredAlbum && hoveredAlbum.album.id !== selectedAlbum?.id && (
         <div className="hover-tooltip" style={{ left: `${tooltipX}px`, top: `${tooltipY}px` }}>
           <img src={hoveredAlbum.album.coverUrl} alt={hoveredAlbum.album.title} />
           <div className="hover-tooltip-body">
@@ -1225,11 +1247,9 @@ export function App() {
       />
 
       {/* 3D Shelf Paging Capsule (Shown when library exceeds 15 records) */}
-      {totalPages > 1 && lyricMode !== 'stage' && (
+      {totalPages > 1 && (
         <div
-          className={`shelf-pager-pill ${selectedAlbum ? 'shifted-left' : ''} ${
-            lyricMode === 'subtitle' && playback.lyrics.length > 0 && playingAlbum ? 'lifted-above-ribbon' : ''
-          }`}
+          className={`shelf-pager-pill ${selectedAlbum ? 'shifted-left' : ''}`}
           role="navigation"
           aria-label="3D Shelf Pages"
         >
@@ -1281,23 +1301,6 @@ export function App() {
         </div>
       )}
 
-      {/* 3-Mode Synced Lyrics System (Mode 1: Cinema Subtitle Ribbon | Mode 2: MineRadio Liquid-Glass Vinyl Stage) */}
-      <LyricsOverlay
-        mode={lyricMode}
-        album={playingAlbum}
-        track={activeTrack}
-        lyrics={playback.lyrics}
-        currentTime={playback.currentTime}
-        duration={playback.duration}
-        isPlaying={playback.isPlaying}
-        inspectorOpen={Boolean(selectedAlbum)}
-        isDesktop={isDesktop}
-        desktopLyricsOpen={desktopLyricsOpen}
-        onChangeMode={setLyricMode}
-        onSeekTime={(sec) => audioRef.current?.seekToTime(sec)}
-        onToggleDesktopLyrics={isDesktop ? () => void handleToggleDesktopLyrics() : undefined}
-      />
-
       {/* Bottom Turntable Audio Bar */}
       <TurntableBar
         album={playingAlbum}
@@ -1308,7 +1311,8 @@ export function App() {
         currentTime={playback.currentTime}
         duration={playback.duration}
         streamSource={playback.streamSource}
-        lyricMode={lyricMode}
+        spatialLyricDensity={spatialLyricDensity}
+        cinemaStageEnabled={cinemaStageEnabled}
         isDesktop={isDesktop}
         desktopLyricsOpen={desktopLyricsOpen}
         playbackMode={playbackMode}
@@ -1333,9 +1337,18 @@ export function App() {
           const idx = PLAYBACK_MODES.indexOf(playbackMode);
           setPlaybackMode(PLAYBACK_MODES[(idx + 1) % PLAYBACK_MODES.length]);
         }}
-        onCycleLyricMode={() => {
-          const idx = LYRIC_MODES.indexOf(lyricMode);
-          setLyricMode(LYRIC_MODES[(idx + 1) % LYRIC_MODES.length]);
+        onCycleSpatialLyricDensity={() => {
+          const idx = SPATIAL_LYRIC_DENSITIES.indexOf(spatialLyricDensity);
+          const next = SPATIAL_LYRIC_DENSITIES[(idx + 1) % SPATIAL_LYRIC_DENSITIES.length];
+          setSpatialLyricDensity(next);
+          localStorage.setItem('vinylfm_lyric_density_v5', next);
+          engineRef.current?.setSpatialLyricDensity(next);
+        }}
+        onToggleCinemaStage={() => {
+          const next = !cinemaStageEnabled;
+          setCinemaStageEnabled(next);
+          localStorage.setItem('vinylfm_cinema_stage_v5', next ? '1' : '0');
+          engineRef.current?.setCinemaStageEnabled(next);
         }}
         onToggleDesktopLyrics={isDesktop ? () => void handleToggleDesktopLyrics() : undefined}
         onSeek={(p) => audioRef.current?.seek(p)}
@@ -1349,7 +1362,6 @@ export function App() {
           audioRef.current?.setCrackleEnabled(next);
         }}
         onFocusTurntable={() => {
-          if (lyricMode === 'stage') setLyricMode('subtitle');
           engineRef.current?.flyToPreset('turntable');
         }}
       />
@@ -1403,7 +1415,6 @@ export function App() {
             className="hint-chip share-poster-chip"
             onClick={() => {
               setSceneStudioOpen(false);
-              if (lyricMode === 'stage') setLyricMode('subtitle');
               engineRef.current?.selectAlbum(null);
               setPosterOpen(true);
             }}

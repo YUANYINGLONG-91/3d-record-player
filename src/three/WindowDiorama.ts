@@ -811,6 +811,23 @@ export class WindowDiorama {
     activeDeck?.play();
   }
 
+  public pauseActiveVideo(): void {
+    for (const deck of this.videoDecks.values()) deck.pause();
+    this.customDeck?.pause();
+  }
+
+  public setStageSuspended(suspended: boolean): void {
+    if (suspended) {
+      this.pauseActiveVideo();
+      this.root.visible = false;
+    } else {
+      if (!this.root.visible) {
+        this.root.visible = true;
+        this.resumeActiveVideo();
+      }
+    }
+  }
+
   public update(dt: number, audioEnergy: number): void {
     this.glassUniforms.uTime.value += dt;
     this.glassUniforms.uAudioEnergy.value = audioEnergy;

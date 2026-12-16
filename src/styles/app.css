@@ -570,8 +570,8 @@ input[type='range'] {
   z-index: 16;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 8px 16px;
+  gap: 10px;
+  padding: 7px 13px;
   border-radius: 999px;
   background: var(--glass-strong);
   border: 1px solid var(--border-subtle);
@@ -587,7 +587,7 @@ input[type='range'] {
 }
 
 .turntable-bar.active {
-  min-width: min(650px, calc(100vw - 32px));
+  min-width: min(560px, calc(100vw - 32px));
 }
 
 .now-playing-cover {
@@ -627,8 +627,8 @@ input[type='range'] {
 }
 
 .now-playing-text {
-  min-width: 140px;
-  max-width: 210px;
+  min-width: 112px;
+  max-width: 168px;
   margin-left: 6px;
 }
 
@@ -685,8 +685,9 @@ input[type='range'] {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 120px;
+  gap: 7px;
+  min-width: 96px;
+  max-width: 146px;
 }
 
 .time-code {
@@ -698,14 +699,14 @@ input[type='range'] {
 .bar-extras {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
 .crackle-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
+  gap: 4px;
+  padding: 5px 8px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
   background: transparent;
@@ -725,8 +726,8 @@ input[type='range'] {
 .volume-box {
   display: flex;
   align-items: center;
-  gap: 6px;
-  width: 90px;
+  gap: 5px;
+  width: 72px;
   color: var(--text-muted);
 }
 

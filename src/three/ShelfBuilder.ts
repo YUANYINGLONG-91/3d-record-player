@@ -227,10 +227,16 @@ export class ShelfEnvironmentBuilder {
   private wooferCones: THREE.Mesh[] = [];
   private dustPoints: THREE.Points | null = null;
   private dustBaseY: Float32Array | null = null;
+  private roomBackdropGroup = new THREE.Group();
+  private wallLedgeGroup = new THREE.Group();
+  private easelStandGroup = new THREE.Group();
+  private baseFloorColor = new THREE.Color('#151210');
+  private stageFloorColor = new THREE.Color('#020203');
   private windowDiorama!: WindowDiorama;
   private roomProps!: RoomPropsBuilder;
   private ambiance: RoomAmbianceMode = 'malibu-sunset';
   private currentTheme: ShelfMaterialTheme = 'walnut-brass';
+  private stageBlend = 0;
 
   constructor(theme: ShelfMaterialTheme) {
     this.root.name = 'listening-room-environment';
@@ -308,9 +314,12 @@ export class ShelfEnvironmentBuilder {
       metalness: 0.04,
     });
 
+    this.roomBackdropGroup.name = 'room-back-wall-and-window';
+    this.root.add(this.roomBackdropGroup);
+
     this.buildArchitectureRoom();
     this.windowDiorama = new WindowDiorama(this.woodMat, this.darkSteelMat, this.metalAccentMat);
-    this.root.add(this.windowDiorama.root);
+    this.roomBackdropGroup.add(this.windowDiorama.root);
 
     this.buildRecordCredenza();
     this.buildWallGalleryLedge();
@@ -368,12 +377,12 @@ export class ShelfEnvironmentBuilder {
     const topWall = new THREE.Mesh(new THREE.BoxGeometry(7.6, 8.0, 0.24), wallMat);
     topWall.position.set(0, 9.64, -1.48);
     topWall.receiveShadow = true;
-    this.root.add(leftWall, rightWall, lowerWall, topWall);
+    this.roomBackdropGroup.add(leftWall, rightWall, lowerWall, topWall);
 
     // Baseboard shadow trim along wall floor junction
     const baseboard = new THREE.Mesh(new THREE.BoxGeometry(18, 0.14, 0.04), this.darkSteelMat);
     baseboard.position.set(0, 0.07, -1.32);
-    this.root.add(baseboard);
+    this.roomBackdropGroup.add(baseboard);
 
     // Instanced vertical acoustic wood slats framing left/right flanking walls + lower wainscot below panoramic window
     const dummy = new THREE.Object3D();
@@ -390,7 +399,7 @@ export class ShelfEnvironmentBuilder {
       tallInst.setMatrixAt(i, dummy.matrix);
     });
     tallInst.instanceMatrix.needsUpdate = true;
-    this.root.add(tallInst);
+    this.roomBackdropGroup.add(tallInst);
 
     const lowSlatGeo = new RoundedBoxGeometry(0.058, 2.5, 0.052, 2, 0.008);
     const lowXs: number[] = [];
@@ -403,7 +412,7 @@ export class ShelfEnvironmentBuilder {
       lowInst.setMatrixAt(i, dummy.matrix);
     });
     lowInst.instanceMatrix.needsUpdate = true;
-    this.root.add(lowInst);
+    this.roomBackdropGroup.add(lowInst);
   }
 
   private buildRecordCredenza(): void {
@@ -591,7 +600,7 @@ export class ShelfEnvironmentBuilder {
 
   private buildWallGalleryLedge(): void {
     // Full-width elevated walnut & brass hero gallery rail featuring Liked Music & top collections
-    const ledgeGroup = new THREE.Group();
+    const ledgeGroup = this.wallLedgeGroup;
     ledgeGroup.position.set(0, 3.22, -1.06);
 
     const plank = new THREE.Mesh(new RoundedBoxGeometry(4.68, 0.048, 0.28, 3, 0.008), this.woodMat);
@@ -1031,7 +1040,7 @@ export class ShelfEnvironmentBuilder {
   }
 
   private buildEaselStand(x: number, baseY: number, z: number): void {
-    const group = new THREE.Group();
+    const group = this.easelStandGroup;
     group.position.set(x, baseY, z);
 
     const base = new THREE.Mesh(new RoundedBoxGeometry(0.68, 0.024, 0.19, 2, 0.005), this.metalAccentMat);
@@ -1167,6 +1176,34 @@ export class ShelfEnvironmentBuilder {
     this.windowDiorama?.resumeActiveVideo();
   }
 
+  /**
+   * Smoothly dissolves/recedes the back wall, panoramic window video, upper wall ledge,
+   * and tabletop easel stand during Playing Vinyl Stage (stageBlend 0 -> 1) while keeping
+   * the entire lower walnut credenza & all 12 records crisp and illuminated!
+   */
+  public setStageBlend(blend: number): void {
+    this.stageBlend = Math.max(0, Math.min(1, blend));
+    const ease = this.stageBlend * this.stageBlend * (3 - 2 * this.stageBlend);
+
+    this.roomBackdropGroup.position.z = -ease * 2.8;
+    const hideWall = this.stageBlend > 0.58;
+    this.roomBackdropGroup.visible = !hideWall;
+    this.windowDiorama?.setStageSuspended(hideWall);
+
+    this.wallLedgeGroup.position.z = -1.06 - ease * 2.65;
+    this.wallLedgeGroup.position.y = 3.22 + ease * 0.45;
+    this.wallLedgeGroup.visible = this.stageBlend < 0.58;
+
+    // Tuck away empty tabletop brass easel stand cleanly once the Hero Vinyl Stage rises above it
+    this.easelStandGroup.visible = this.stageBlend < 0.34;
+    this.easelStandGroup.scale.setScalar(Math.max(0.01, 1 - Math.min(1, this.stageBlend * 2.9)));
+
+    // Blend studio floor seamlessly into deep midnight obsidian during Vinyl Stage (zero horizon seam!)
+    this.floorMat.color.lerpColors(this.baseFloorColor, this.stageFloorColor, ease);
+    this.floorMat.roughness = THREE.MathUtils.lerp(0.48, 0.92, ease);
+    this.floorMat.metalness = THREE.MathUtils.lerp(0.1, 0.0, ease);
+  }
+
   public setAmbiance(mode: RoomAmbianceMode): void {
     this.ambiance = mode;
     this.windowDiorama?.setMode(mode);
@@ -1195,7 +1232,9 @@ export class ShelfEnvironmentBuilder {
       posAttr.needsUpdate = true;
     }
 
-    this.windowDiorama?.update(dt, e);
+    if (this.stageBlend < 0.92) {
+      this.windowDiorama?.update(dt, e);
+    }
     this.roomProps?.update(dt, now);
 
     this.vuNeedles.forEach((needle, idx) => {
@@ -1228,7 +1267,7 @@ export class ShelfEnvironmentBuilder {
       this.metalAccentMat.color.set('#a0aab5');
       this.metalAccentMat.roughness = 0.28;
       this.backMat.color.set('#0e0f12');
-      this.floorMat.color.set('#101115');
+      this.baseFloorColor.set('#101115');
       this.wallSlatMat.color.set('#1a1c22');
       this.ledStripMat.emissive.set('#9fd2ff');
       this.ledStripMat.color.set('#dcefff');
@@ -1237,7 +1276,7 @@ export class ShelfEnvironmentBuilder {
       this.metalAccentMat.color.set('#d5dae0');
       this.metalAccentMat.roughness = 0.22;
       this.backMat.color.set('#c7beb0');
-      this.floorMat.color.set('#272420');
+      this.baseFloorColor.set('#272420');
       this.wallSlatMat.color.set('#40382e');
       this.ledStripMat.emissive.set('#ffe4b8');
       this.ledStripMat.color.set('#fff3db');
@@ -1246,12 +1285,17 @@ export class ShelfEnvironmentBuilder {
       this.metalAccentMat.color.set('#d4a652');
       this.metalAccentMat.roughness = 0.22;
       this.backMat.color.set('#171310');
-      this.floorMat.color.set('#151210');
+      this.baseFloorColor.set('#151210');
       this.wallSlatMat.color.set('#231d19');
       this.ledStripMat.emissive.set('#ffaa44');
       this.ledStripMat.color.set('#ffe0b0');
       this.shelfLights.forEach((l) => l.color.set('#ffbe78'));
     }
+    this.floorMat.color.lerpColors(
+      this.baseFloorColor,
+      this.stageFloorColor,
+      this.stageBlend * this.stageBlend * (3 - 2 * this.stageBlend)
+    );
 
     // Ambiance color accent overrides on cabinet LEDs
     if (this.ambiance === 'tokyo-rain') {

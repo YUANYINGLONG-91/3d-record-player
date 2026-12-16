@@ -8,6 +8,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type {
   AlbumRecord,
   CustomWindowBackground,
+  LyricLine,
   RoomAmbianceMode,
   ShelfLayoutMode,
   ShelfMaterialTheme,
@@ -18,6 +19,8 @@ import { buildNowPlayingTrackTextures } from './ProceduralTextures';
 import { SHELF_METRICS, ShelfEnvironmentBuilder } from './ShelfBuilder';
 import { TurntableModel } from './TurntableModel';
 import { NowPlayingEaselModel } from './NowPlayingEaselModel';
+import { HeroVinylBackdrop3D } from './HeroVinylBackdrop3D';
+import { SpatialFloatingLyrics3D, type SpatialLyricDensity } from './SpatialFloatingLyrics3D';
 import { VinylRecordAssembly } from './VinylRecordModel';
 
 export type RenderQualityMode = 'ultra' | 'balanced';
@@ -26,7 +29,6 @@ export interface EngineCallbacks {
   onHoverAlbum?: (album: AlbumRecord | null, screenPos: { x: number; y: number } | null) => void;
   onSelectAlbum?: (album: AlbumRecord | null) => void;
   onPlayAlbum?: (album: AlbumRecord) => void;
-  onQuickPlayAlbum?: (album: AlbumRecord) => void;
   onInspectPlaying?: () => void;
   onToggleTurntable?: () => void;
   onInspectPullChange?: (amount: number) => void;
@@ -60,6 +62,8 @@ export class VinylShelfEngine {
   private shelfBuilder: ShelfEnvironmentBuilder;
   private turntable: TurntableModel;
   private easelModel: NowPlayingEaselModel;
+  private heroBackdrop: HeroVinylBackdrop3D;
+  private spatialLyrics: SpatialFloatingLyrics3D;
   private assemblies = new Map<string, VinylRecordAssembly>();
   private orderedIds: string[] = [];
   private hitTargetsCache: THREE.Object3D[] = [];
@@ -80,12 +84,23 @@ export class VinylShelfEngine {
   private pendingSelectId: string | null = null;
 
   private playingAlbum: AlbumRecord | null = null;
+  private playingTrack: TrackItem | null = null;
   private playingId: string | null = null;
   private activePlaybackCoverUrl = '';
   private activePlaybackVisualKey: string | null = null;
   private playbackTexSeq = 0;
   private isPlaying = false;
+  private isLoadingAudio = false;
   private trackProgress = 0;
+  private currentTimeSec = 0;
+  private durationSec = 30;
+
+  // v5.0 Playing Vinyl Stage + MineRadio 3D Spatial Floating Lyrics
+  private cinemaStageEnabled = true;
+  private stageBlend = 0;
+  private lastStageActive = false;
+  private baseHemiIntensity = 0.38;
+  private baseKeyIntensity = 1.55;
 
   private inspectVinylPull = 0.62;
   private inspectFlipped = false;
@@ -131,9 +146,9 @@ export class VinylShelfEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#0c0a08');
-    this.scene.fog = new THREE.Fog('#0c0a08', 16, 36);
+    this.scene.fog = new THREE.Fog('#0c0a08', 18, 42);
 
-    this.camera = new THREE.PerspectiveCamera(40, width / height, 0.08, 60);
+    this.camera = new THREE.PerspectiveCamera(40, width / height, 0.08, 65);
     this.camera.position.copy(this.camTargetPos);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -141,9 +156,9 @@ export class VinylShelfEngine {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.075;
     this.controls.minDistance = 1.15;
-    this.controls.maxDistance = 10.5;
-    this.controls.maxPolarAngle = Math.PI * 0.51;
-    this.controls.minPolarAngle = 0.24;
+    this.controls.maxDistance = 13.0;
+    this.controls.maxPolarAngle = Math.PI * 0.52;
+    this.controls.minPolarAngle = 0.22;
     this.controls.minAzimuthAngle = -Math.PI * 0.48;
     this.controls.maxAzimuthAngle = Math.PI * 0.48;
     this.controls.update();
@@ -188,6 +203,12 @@ export class VinylShelfEngine {
     this.easelModel = new NowPlayingEaselModel();
     this.scene.add(this.easelModel.root);
 
+    this.heroBackdrop = new HeroVinylBackdrop3D();
+    this.scene.add(this.heroBackdrop.root);
+
+    this.spatialLyrics = new SpatialFloatingLyrics3D();
+    this.scene.add(this.spatialLyrics.root);
+
     // True HDR Multisampled Selective Bloom Pipeline
     const composerRT = new THREE.WebGLRenderTarget(width, height, {
       type: THREE.HalfFloatType,
@@ -228,6 +249,16 @@ export class VinylShelfEngine {
       easelActive: this.easelModel.isActive(),
       activePlaybackCoverUrl: this.activePlaybackCoverUrl,
       isPlaying: this.isPlaying,
+      cinemaStageEnabled: this.cinemaStageEnabled,
+      stageActive: this.lastStageActive,
+      stageBlend: Number(this.stageBlend.toFixed(3)),
+      heroBackdropVisible: this.heroBackdrop.root.visible,
+      spatialLyricsVisible: this.spatialLyrics.root.visible,
+      cameraPos: {
+        x: Number(this.camera.position.x.toFixed(2)),
+        y: Number(this.camera.position.y.toFixed(2)),
+        z: Number(this.camera.position.z.toFixed(2)),
+      },
       windowVideo: this.shelfBuilder.getWindowVideoDebug(),
       drawCalls: this.renderer.info.render.calls,
       triangles: this.renderer.info.render.triangles,
@@ -273,7 +304,7 @@ export class VinylShelfEngine {
 
     if (mode === 'tokyo-rain') {
       this.scene.background = new THREE.Color('#050811');
-      this.scene.fog = new THREE.Fog('#050811', 16, 36);
+      this.scene.fog = new THREE.Fog('#050811', 18, 42);
       this.renderer.toneMappingExposure = 0.94;
       this.hemiLight.color.set('#6288d8');
       this.hemiLight.groundColor.set('#120e14');
@@ -287,7 +318,7 @@ export class VinylShelfEngine {
       this.bloomPass.strength = 0.28;
     } else if (mode === 'malibu-sunset') {
       this.scene.background = new THREE.Color('#100a08');
-      this.scene.fog = new THREE.Fog('#100a08', 16, 38);
+      this.scene.fog = new THREE.Fog('#100a08', 18, 42);
       this.renderer.toneMappingExposure = 0.96;
       this.hemiLight.color.set('#ffd9b0');
       this.hemiLight.groundColor.set('#1c1310');
@@ -301,7 +332,7 @@ export class VinylShelfEngine {
       this.bloomPass.strength = 0.24;
     } else if (mode === 'nordic-cabin') {
       this.scene.background = new THREE.Color('#060a14');
-      this.scene.fog = new THREE.Fog('#060a14', 16, 36);
+      this.scene.fog = new THREE.Fog('#060a14', 18, 42);
       this.renderer.toneMappingExposure = 0.95;
       this.hemiLight.color.set('#739be0');
       this.hemiLight.groundColor.set('#22120b');
@@ -315,7 +346,7 @@ export class VinylShelfEngine {
       this.bloomPass.strength = 0.26;
     } else if (mode === 'kyoto-sunny') {
       this.scene.background = new THREE.Color('#161411');
-      this.scene.fog = new THREE.Fog('#161411', 18, 40);
+      this.scene.fog = new THREE.Fog('#161411', 20, 44);
       this.renderer.toneMappingExposure = 0.98;
       this.hemiLight.color.set('#fff9ec');
       this.hemiLight.groundColor.set('#241f19');
@@ -329,7 +360,7 @@ export class VinylShelfEngine {
       this.bloomPass.strength = 0.18;
     } else if (mode === 'neon-bar') {
       this.scene.background = new THREE.Color('#090412');
-      this.scene.fog = new THREE.Fog('#090412', 16, 36);
+      this.scene.fog = new THREE.Fog('#090412', 18, 42);
       this.renderer.toneMappingExposure = 0.94;
       this.hemiLight.color.set('#b47cf8');
       this.hemiLight.groundColor.set('#091120');
@@ -343,7 +374,7 @@ export class VinylShelfEngine {
       this.bloomPass.strength = 0.34;
     } else {
       this.scene.background = new THREE.Color('#0e0b09');
-      this.scene.fog = new THREE.Fog('#0e0b09', 16, 38);
+      this.scene.fog = new THREE.Fog('#0e0b09', 18, 42);
       this.renderer.toneMappingExposure = 0.96;
       this.hemiLight.color.set('#f6e7d4');
       this.hemiLight.groundColor.set('#1a1411');
@@ -356,6 +387,26 @@ export class VinylShelfEngine {
       this.stageLight.intensity = 1.42;
       this.bloomPass.strength = 0.24;
     }
+    this.baseHemiIntensity = this.hemiLight.intensity;
+    this.baseKeyIntensity = this.keyLight.intensity;
+  }
+
+  public setCinemaStageEnabled(enabled: boolean): void {
+    this.cinemaStageEnabled = enabled;
+    this.syncStageCameraTransition();
+    this.refreshTargets();
+  }
+
+  public setSpatialLyricDensity(density: SpatialLyricDensity): void {
+    this.spatialLyrics.setDensity(density);
+  }
+
+  public setSpatialLyricTranslation(show: boolean): void {
+    this.spatialLyrics.setShowTranslation(show);
+  }
+
+  public setLyricsData(lines: LyricLine[]): void {
+    this.spatialLyrics.setLyrics(lines);
   }
 
   public setCustomBackground(bg: CustomWindowBackground | null): void {
@@ -393,13 +444,46 @@ export class VinylShelfEngine {
     return this.renderer.domElement.toDataURL('image/png');
   }
 
+  private computeWantVinylStage(): boolean {
+    return (
+      (this.isPlaying || this.isLoadingAudio) &&
+      this.cinemaStageEnabled &&
+      !this.selectedId &&
+      this.layoutMode !== 'front-gallery' &&
+      Boolean(this.playingAlbum)
+    );
+  }
+
+  private syncStageCameraTransition(): void {
+    const wantStage = this.computeWantVinylStage();
+    if (wantStage === this.lastStageActive) return;
+    this.lastStageActive = wantStage;
+
+    if (wantStage) {
+      this.flyToPreset('playing-stage');
+    } else if (!this.selectedId) {
+      this.flyToPreset(
+        this.layoutMode === 'turntable-stage'
+          ? 'turntable'
+          : this.layoutMode === 'front-gallery'
+            ? 'gallery'
+            : 'overview'
+      );
+    }
+    this.refreshTargets();
+  }
+
   private rebuildHitTargets(): void {
     this.hitTargetsCache = [this.turntable.hitMesh];
-    if (this.easelModel.isActive()) {
+    if (this.easelModel.isActive() && this.stageBlend < 0.35) {
       this.hitTargetsCache.push(this.easelModel.hitMesh);
     }
-    for (const asm of this.assemblies.values()) {
-      this.hitTargetsCache.push(asm.hitMesh, asm.discMesh);
+    for (const [id, asm] of this.assemblies.entries()) {
+      if (asm.root.visible) {
+        this.hitTargetsCache.push(asm.hitMesh, asm.discMesh);
+      } else if (id === this.selectedId) {
+        this.hitTargetsCache.push(asm.hitMesh, asm.discMesh);
+      }
     }
   }
 
@@ -457,6 +541,8 @@ export class VinylShelfEngine {
     for (const hit of hits) {
       const ud = hit.object.userData;
       if (ud.albumId) {
+        const asm = this.assemblies.get(ud.albumId as string);
+        if (!asm || !asm.root.visible) continue;
         return {
           albumId: ud.albumId as string,
           part: ud.part as string | undefined,
@@ -464,7 +550,7 @@ export class VinylShelfEngine {
           clientY: e.clientY,
         };
       }
-      if (ud.easelAction && this.easelModel.isActive()) {
+      if (ud.easelAction && this.easelModel.isActive() && this.easelModel.root.visible) {
         return { easel: true, clientX: e.clientX, clientY: e.clientY };
       }
       if (ud.turntableAction) {
@@ -526,7 +612,7 @@ export class VinylShelfEngine {
 
     const picked = this.pickScene(e);
 
-    // Clean Right-Click (drag < 6px): Return inspected album back to shelf without interrupting playback!
+    // Clean Right-Click (drag < 6px): Return inspected album back to shelf WITHOUT interrupting playback!
     if (e.button === 2 && this.pointerDownButton === 2) {
       if (this.selectedId) {
         this.selectAlbum(null);
@@ -547,7 +633,6 @@ export class VinylShelfEngine {
     }
 
     if (picked?.albumId) {
-      // Clicking the exposed vinyl disc of the currently inspected album toggles slide-out!
       if (picked.albumId === this.selectedId && picked.part === 'disc') {
         const nextPull = this.inspectVinylPull > 0.72 ? 0.28 : 0.96;
         this.setInspectVinylPull(nextPull);
@@ -618,7 +703,6 @@ export class VinylShelfEngine {
         this.scene.add(asm.root);
         this.assemblies.set(album.id, asm);
       } else {
-        // Always refresh metadata & lazy-hydrated tracks even when artwork didn't change!
         existing.album = album;
       }
     }
@@ -627,7 +711,6 @@ export class VinylShelfEngine {
       this.selectedId = null;
     }
 
-    // Resolve any pending selection cleanly once the target album mounts on the new page
     if (this.pendingSelectId && incomingIds.has(this.pendingSelectId)) {
       const targetId = this.pendingSelectId;
       this.pendingSelectId = null;
@@ -635,6 +718,7 @@ export class VinylShelfEngine {
       this.inspectFlipped = false;
       const targetAsm = this.assemblies.get(targetId);
       this.callbacks.onSelectAlbum?.(targetAsm?.album ?? null);
+      this.lastStageActive = false;
       this.flyToPreset(this.layoutMode === 'turntable-stage' ? 'turntable' : 'inspect');
     }
 
@@ -649,7 +733,6 @@ export class VinylShelfEngine {
         asm.root.scale.setScalar(asm.targetScale);
       }
     } else if (newlyCreated.length > 0) {
-      // Spawn new assemblies cleanly relative to their OWN target slots (zero turntable clipping!)
       for (const asm of newlyCreated) {
         if (pageDirection !== 0) {
           asm.root.position.set(
@@ -689,10 +772,15 @@ export class VinylShelfEngine {
 
   public setLayoutMode(mode: ShelfLayoutMode): void {
     this.layoutMode = mode;
+    this.lastStageActive = this.computeWantVinylStage();
     this.refreshTargets();
-    this.flyToPreset(
-      mode === 'turntable-stage' ? 'turntable' : mode === 'front-gallery' ? 'gallery' : 'overview'
-    );
+    if (this.lastStageActive) {
+      this.flyToPreset('playing-stage');
+    } else {
+      this.flyToPreset(
+        mode === 'turntable-stage' ? 'turntable' : mode === 'front-gallery' ? 'gallery' : 'overview'
+      );
+    }
   }
 
   public setSearchMatches(matchedIds: string[] | null): void {
@@ -702,33 +790,39 @@ export class VinylShelfEngine {
 
   public selectAlbum(id: string | null): void {
     if (id && !this.assemblies.has(id)) {
-      // Album lives on another page being switched to: remember it until setAlbums mounts it!
       this.pendingSelectId = id;
       return;
     }
     this.pendingSelectId = null;
     this.selectedId = id;
     this.inspectFlipped = false;
-    this.refreshTargets();
 
     const asm = id ? this.assemblies.get(id) : null;
+    if (asm) asm.root.visible = true;
     this.callbacks.onSelectAlbum?.(asm?.album ?? null);
 
     if (id) {
+      // Picking any album on the shelf pulls camera back down to focus on shelf/inspect (music continues!)
+      this.lastStageActive = false;
+      this.refreshTargets();
       if (this.layoutMode === 'turntable-stage') {
         this.flyToPreset('turntable');
       } else {
         this.flyToPreset('inspect');
       }
     } else {
-      this.flyToPreset(this.layoutMode === 'front-gallery' ? 'gallery' : 'overview');
+      // Putting album back: if music is playing & stage enabled, smoothly lift back into Hero Vinyl Stage!
+      const wantStage = this.computeWantVinylStage();
+      this.lastStageActive = wantStage;
+      this.refreshTargets();
+      if (wantStage) {
+        this.flyToPreset('playing-stage');
+      } else {
+        this.flyToPreset(this.layoutMode === 'front-gallery' ? 'gallery' : 'overview');
+      }
     }
   }
 
-  /**
-   * Immediately dismisses foreground inspection and flies the newly playing record smoothly
-   * onto the standalone Brass Easel Stand beside the Turntable!
-   */
   public dockPlayingToEasel(album: AlbumRecord): void {
     let flyFrom: { position: THREE.Vector3; quaternion: THREE.Quaternion; scale: number } | undefined;
 
@@ -745,10 +839,9 @@ export class VinylShelfEngine {
       this.pendingSelectId = null;
       this.inspectFlipped = false;
       this.callbacks.onSelectAlbum?.(null);
-      this.refreshTargets();
     } else {
       const shelfAsm = this.assemblies.get(album.id);
-      if (shelfAsm) {
+      if (shelfAsm && shelfAsm.root.visible) {
         flyFrom = {
           position: shelfAsm.root.position.clone(),
           quaternion: shelfAsm.root.quaternion.clone(),
@@ -757,14 +850,22 @@ export class VinylShelfEngine {
       }
     }
 
+    this.playingAlbum = album;
+    this.playingId = album.id;
     this.easelModel.showForAlbum(album, flyFrom);
     this.rebuildHitTargets();
+
+    const wantStage = this.cinemaStageEnabled && this.layoutMode !== 'front-gallery';
+    this.lastStageActive = wantStage;
+    this.refreshTargets();
     this.flyToPreset(
-      this.layoutMode === 'turntable-stage'
-        ? 'turntable'
-        : this.layoutMode === 'front-gallery'
-          ? 'gallery'
-          : 'overview'
+      wantStage
+        ? 'playing-stage'
+        : this.layoutMode === 'turntable-stage'
+          ? 'turntable'
+          : this.layoutMode === 'front-gallery'
+            ? 'gallery'
+            : 'overview'
     );
   }
 
@@ -786,12 +887,21 @@ export class VinylShelfEngine {
     album: AlbumRecord | null,
     track: TrackItem | null,
     isPlaying: boolean,
-    progress: number
+    progress: number,
+    currentTime = 0,
+    duration = 30,
+    isLoading = false
   ): void {
     this.playingAlbum = album;
+    this.playingTrack = track;
     this.playingId = album?.id ?? null;
     this.isPlaying = isPlaying;
+    this.isLoadingAudio = isLoading;
     this.trackProgress = progress;
+    this.currentTimeSec = currentTime;
+    this.durationSec = duration;
+
+    this.syncStageCameraTransition();
 
     if (!album) {
       if (this.activePlaybackVisualKey !== null) {
@@ -819,22 +929,29 @@ export class VinylShelfEngine {
       this.easelModel.showForAlbum(album);
       if (!wasEaselActive) this.rebuildHitTargets();
 
-      // Immediate zero-latency placeholder mount on turntable using shelf texture if available
       const shelfAsm = this.assemblies.get(album.id);
       this.turntable.mountDisc(album, shelfAsm?.getLabelTexture() ?? null);
 
-      // Asynchronously load & apply the ACTUAL PLAYING TRACK'S real cover art to BOTH Easel & Turntable Label!
       void buildNowPlayingTrackTextures(activeCover, trackTitle, trackArtist, album).then((bundle) => {
         if (this.disposed || reqSeq !== this.playbackTexSeq) return;
         this.easelModel.applyTextures(bundle.frontTexture, bundle.labelTexture, bundle.palette.primary);
         this.turntable.mountDisc(album, bundle.labelTexture);
+        this.heroBackdrop.applyTrackVisuals(bundle.frontTexture, bundle.labelTexture, bundle.palette, album);
+        this.spatialLyrics.setPalette(bundle.palette);
       });
     }
   }
 
-  public flyToPreset(preset: 'overview' | 'turntable' | 'gallery' | 'inspect' | 'lower-shelf'): void {
+  public flyToPreset(
+    preset: 'overview' | 'playing-stage' | 'turntable' | 'gallery' | 'inspect' | 'lower-shelf'
+  ): void {
     this.cameraAnimating = true;
     switch (preset) {
+      case 'playing-stage':
+        // Golden-ratio elevated view: top Hero HD Cover + Spinning Vinyl, mid 3D Floating Lyrics, bottom full clickable shelf!
+        this.camTargetPos.set(0.0, 4.1, 10.15);
+        this.camTargetLook.set(0.0, 3.22, -0.35);
+        break;
       case 'turntable':
         this.camTargetPos.set(-0.34, 3.42, 3.85);
         this.camTargetLook.set(-0.3, 2.74, -0.05);
@@ -876,6 +993,7 @@ export class VinylShelfEngine {
       this.orderedIds.forEach((id, idx) => {
         const asm = this.assemblies.get(id);
         if (!asm) return;
+        asm.root.visible = true;
 
         const isSelected = id === this.selectedId;
         const isHovered = id === this.hoveredId;
@@ -910,10 +1028,8 @@ export class VinylShelfEngine {
       return;
     }
 
-    // FIXED SLOT ADDRESSING + NATURAL READING ORDER (ZERO slot jumping when inspecting or playing!)
-    // Slots 0..2  -> Top Wall Hero Display Ledge (Left -> Center -> Right)
-    // Slots 3..14 -> Credenza 6 Bays (Upper-L/C/R then Lower-L/C/R, 2 face-forward records per bay)
     const heroLimit = SHELF_METRICS.displayRailSlots.length; // 3
+    const stageHidesTopLedge = this.lastStageActive;
 
     this.orderedIds.forEach((id, idx) => {
       const asm = this.assemblies.get(id);
@@ -923,8 +1039,8 @@ export class VinylShelfEngine {
       const isHovered = id === this.hoveredId;
       const isMatched = !this.searchMatchedIds || this.searchMatchedIds.has(id);
 
-      // Selected album smoothly flies to the foreground inspector while EVERY OTHER RECORD stays locked in place!
       if (isSelected) {
+        asm.root.visible = true;
         if (this.layoutMode === 'turntable-stage') {
           asm.targetPosition.set(-0.28, 3.04, 0.56);
           asm.targetRotation.set(-0.08, this.inspectFlipped ? Math.PI : -0.14, 0);
@@ -941,9 +1057,20 @@ export class VinylShelfEngine {
         return;
       }
 
-      // Top Wall Hero Ledge (slots 0, 1, 2)
+      // Top Wall Hero Ledge (slots 0, 1, 2): smoothly recedes cleanly behind velvet curtain during Playing Vinyl Stage
       if (idx < heroLimit) {
         const slotPos = SHELF_METRICS.displayRailSlots[idx];
+        if (stageHidesTopLedge) {
+          asm.targetPosition.set(slotPos.x, slotPos.y + 0.4, slotPos.z - 2.8);
+          asm.targetRotation.set(-0.08, 0, 0);
+          asm.targetScale = 0.01;
+          asm.targetPullOut = 0;
+          asm.targetHover = 0;
+          asm.targetDim = 1;
+          asm.targetHighlight = 0;
+          return;
+        }
+        asm.root.visible = true;
         _offsetVec.set(0, isHovered ? 0.06 : 0, isHovered ? 0.22 : 0);
         asm.targetPosition.copy(slotPos).add(_offsetVec);
         asm.targetRotation.set(-0.08, isHovered ? -0.06 : 0, 0);
@@ -955,10 +1082,11 @@ export class VinylShelfEngine {
         return;
       }
 
-      // Credenza 6 Bays in strict Left->Right, Upper->Lower reading order (2 covers per bay)
-      const rackPos = idx - heroLimit; // 0..11
+      // Credenza 6 Bays (slots 3..14): ALWAYS 100% crisp, fixed-slot, & clickable even during Playing Vinyl Stage!
+      asm.root.visible = true;
+      const rackPos = idx - heroLimit;
       const bayIdx = Math.min(CREDENZA_BAYS.length - 1, Math.floor(rackPos / 2));
-      const posInBay = rackPos % 2; // 0 = left slot, 1 = right slot
+      const posInBay = rackPos % 2;
       const bay = CREDENZA_BAYS[bayIdx];
 
       const bayFirstIdx = heroLimit + bayIdx * 2;
@@ -1014,11 +1142,11 @@ export class VinylShelfEngine {
       if (this.disposed) return;
       this.rafId = requestAnimationFrame(tick);
 
-      const dt = Math.min((now - this.lastTime) / 1000, 0.05);
+      const dt = Math.min((now - this.lastTime) / 1000, 0.065);
       this.lastTime = now;
 
       if (this.cameraAnimating) {
-        const ck = 1 - Math.exp(-6.5 * dt);
+        const ck = 1 - Math.exp(-6.2 * dt);
         this.camera.position.lerp(this.camTargetPos, ck);
         this.controls.target.lerp(this.camTargetLook, ck);
         if (
@@ -1030,16 +1158,55 @@ export class VinylShelfEngine {
       }
 
       this.controls.update();
+
+      const audioEnergy = this.isPlaying && this.energyProvider ? this.energyProvider() : 0;
+
+      // Smooth Cinema Playing Vinyl Stage blend (0 = Cozy Window Room, 1 = Elevated Hero Vinyl Stage + 3D Floating Lyrics)
+      const targetStage = this.computeWantVinylStage() ? 1 : 0;
+      const prevBlend = this.stageBlend;
+      this.stageBlend += (targetStage - this.stageBlend) * (1 - Math.exp(-5.2 * dt));
+      if (Math.abs(this.stageBlend - targetStage) < 0.002) this.stageBlend = targetStage;
+
+      if (Math.abs(this.stageBlend - prevBlend) > 0.0005 || this.stageBlend > 0) {
+        this.shelfBuilder.setStageBlend(this.stageBlend);
+        const stageDim = this.stageBlend * this.stageBlend * (3 - 2 * this.stageBlend);
+        this.hemiLight.intensity = THREE.MathUtils.lerp(
+          this.baseHemiIntensity,
+          this.baseHemiIntensity * 0.62,
+          stageDim
+        );
+        this.keyLight.intensity = THREE.MathUtils.lerp(
+          this.baseKeyIntensity,
+          this.baseKeyIntensity * 0.72,
+          stageDim
+        );
+      }
+
       this.turntable.update(dt, this.isPlaying, this.trackProgress);
-      this.easelModel.update(dt);
-      this.shelfBuilder.setAudioEnergy(
-        this.isPlaying && this.energyProvider ? this.energyProvider() : 0,
-        dt
+      this.easelModel.update(dt, this.stageBlend > 0.32);
+      this.heroBackdrop.update(dt, this.stageBlend, this.isPlaying, this.trackProgress, audioEnergy);
+      this.spatialLyrics.update(
+        dt,
+        this.camera,
+        this.currentTimeSec,
+        this.durationSec,
+        this.isPlaying,
+        this.stageBlend,
+        Boolean(this.selectedId),
+        audioEnergy,
+        this.playingTrack?.title || this.playingAlbum?.title,
+        this.playingTrack?.artist || this.playingAlbum?.artist
       );
+      this.shelfBuilder.setAudioEnergy(audioEnergy, dt);
 
       for (const [id, asm] of this.assemblies.entries()) {
         const spin = id === this.selectedId && this.inspectSpinning ? 2.4 : 0;
-        asm.update(dt, 13.0, spin);
+        asm.update(dt, 12.5, spin);
+        if (asm.targetScale < 0.05 && asm.root.scale.x < 0.07) {
+          asm.root.visible = false;
+        } else if (asm.targetScale > 0.1 && !asm.root.visible) {
+          asm.root.visible = true;
+        }
       }
 
       if (this.bloomEnabled && this.qualityMode === 'ultra') {
@@ -1072,6 +1239,8 @@ export class VinylShelfEngine {
     }
     this.assemblies.clear();
     this.easelModel.dispose();
+    this.heroBackdrop.dispose();
+    this.spatialLyrics.dispose();
     this.hitTargetsCache = [];
     this.controls.dispose();
     this.composer.dispose();

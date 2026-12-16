@@ -2,7 +2,7 @@
 
 <img src="./build/icon.png" alt="VinylFM Icon" width="96" height="96" />
 
-# VinylFM v4.0 — 3D Vinyl Record Player & Hi-Fi Listening Room
+# VinylFM v5.0 — 3D Vinyl Record Player & Spatial Lyrics Stage
 
 **English** | [简体中文](./README.zh-CN.md)
 
@@ -16,7 +16,7 @@
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 
-*Your personal Three.js + GLSL 3D vinyl listening room & multi-platform music player — featuring **5 seamless-looping live video panoramic window worlds**, **custom photo / MP4 & WebM background import**, **3-mode synced lyrics** (Cinema Subtitle Ribbon, Liquid-Glass Vinyl Lyric Stage & Electron Transparent Floating Desktop Lyrics), **real per-song cover art inside playlists**, **unlimited multi-page 3D shelf + full Library Manager**, **optical GLSL Rain-on-Glass refraction**, **HDR Selective Cinema Bloom**, a **4-track ambient sound mixer**, and direct in-app QR login for NetEase Cloud Music & QQ Music.*
+*Your personal Three.js + GLSL 3D vinyl listening room & multi-platform music player — featuring a **cinematic Playing Vinyl Stage** (elevating the camera to unveil a monumental 3D spinning 180g turntable LP & ultra-HD real-song jacket above your clickable walnut credenza), **MineRadio-inspired 3D GLSL Spatial Floating Lyrics**, **5 seamless-looping live video panoramic window worlds**, **custom photo / MP4 & WebM background import**, **real per-song cover art inside playlists**, **unlimited multi-page 3D shelf + full Library Manager**, **optical GLSL Rain-on-Glass refraction**, **HDR Selective Cinema Bloom**, a **4-track ambient sound mixer**, and direct in-app QR login for NetEase Cloud Music & QQ Music.*
 
 ### Quick Links
 - **Live Web App (GitHub Pages)**: https://yuanyinglong-91.github.io/VinylFM/
@@ -24,24 +24,26 @@
 
 <br />
 
-<img src="./docs/assets/demo-showcase.gif" alt="VinylFM 3D Vinyl Listening Room Interactive Showcase" width="100%" />
+<img src="./docs/assets/vinyl-stage-v5.png" alt="VinylFM v5.0 Elevated 3D Spinning Vinyl Stage & Spatial Floating Lyrics" width="100%" />
 
 </div>
 
 ---
 
-## What's New in VinylFM v4.0
+## What's New in VinylFM v5.0
 
-- **Brand Evolution (`VinylFM`)**: Memorable, indie-first identity across Web, Desktop `.exe`, 3D tube amp nameplate (`VINYLFM MODEL-88`), editorial posters, and System Tray.
-- **3-Mode Synced Lyrics + Universal Lyric Sources**:
-  - **Mode 1 — Cinema Subtitle Ribbon** (default): compact luminous progress subtitle bar nestled cleanly above the bottom player — zero obstruction of 3D covers or window view.
-  - **Mode 2 — Liquid-Glass Vinyl Lyric Stage**: full-screen MineRadio / Apple Music style stage over the moving window video with spinning LP disc, real track cover art, distance-blurred scrolling lyrics, click-to-seek, translation & font-size toggles.
-  - **Mode 3 — Floating Transparent Desktop Lyrics** (Electron Desktop): always-on-top frameless desktop lyrics window with hover transport toolbar and click-through lock (unlockable from System Tray).
-  - **4-Tier Universal Lyrics**: NetEase & QQ official lyrics + bilingual translations, local `.lrc` sibling files in dropped folders, and free **LRCLIB** synced LRC fallback for Spotify, iTunes, and local audio.
-- **Real Per-Song Album Artwork Inside Playlists**: Playing any track from a NetEase, QQ Music, or Spotify playlist dynamically swaps the **standalone 3D Turntable Easel Stand**, **spinning LP center label**, **bottom player thumbnail**, **Lyric Stage**, and **tracklist thumbnails** to THAT SONG'S actual album artwork while keeping the playlist sleeve untouched in its shelf slot.
-- **Unlimited Multi-Page 3D Shelf & Full Library Manager**: Removed the 15-record sync cap — sync up to 150+ playlists & saved albums with instant lazy track hydration, smooth **15-per-page 3D shelf paging** (`‹ Page 1 / N ›` + `[` / `]` hotkeys), **Pin up to 3 favorites** to the Top Wall Hero Ledge, and a **Library Drawer** to filter, search, pin, reorder, and jump straight to any shelf page.
-- **Fixed-Slot 3D Layout + Direct Play-to-Easel Docking**: Playing or inspecting a record no longer shifts neighboring albums across bays; clicking Play immediately flies the sleeve smoothly onto the standalone brass easel stand next to the turntable, and right-clicking while inspecting puts the record straight back on the shelf without interrupting music.
-- **Native `1.0×` Live Window Video & Local Range Streaming**: Restored natural `1.0×` playback speed across all 5 real `.mp4` window worlds and added HTTP `206 Partial Content` streaming in the Electron server so local videos play smoothly from frame one.
+- **Cinematic Playing Vinyl Stage (Auto Camera Elevation + Seamless Room-to-Stage Morph)**:
+  - The moment a song starts playing, the camera smoothly elevates and pulls back — keeping the **entire lower 3D walnut credenza and all 12 records crisp, brightly lit, and directly clickable**, while the back wall and live window gracefully dissolve into a deep velvet cover-palette cosmos.
+  - A **monumental 192-segment spinning 3D vinyl platter** (machined stroboscope dots, satin-brass stabilizer clamp, articulated chrome S-tonearm + crimson MC cartridge, and anisotropic micro-groove sheen) rises alongside the **ultra-HD real-song album jacket**.
+  - **Effortless Return & 1-Click Mode Toggle**: Clicking any shelf record mid-playback smoothly glides the camera back down to inspect (without pausing music!), **right-clicking** returns the record and floats back up into the Vinyl Stage, and pausing seamlessly restores the sunlit/rainy panoramic window room. Prefer the classic window room while playing? Toggle **`Stage` / `Window`** anytime right from the bottom bar.
+- **MineRadio-Inspired 3D GLSL Spatial Floating Lyrics**:
+  - Zero obstructing panels or frosted overlays: lyrics float directly inside 3D Three.js space in a golden-ratio band cleanly between the spinning vinyl sculpture and the credenza shelf.
+  - Custom GLSL shader renders a **crisp pure-white glyph core** with neutral outer readability shadow, smooth left-to-right **luminous warm-gold sweep progress**, audio-reactive solar bloom halo, and cycleable **`3D Lyrics` (3-line) / `1-Line` / `5-Line` / `Off`** density modes.
+  - Electron desktop transparent floating lyrics upgraded to match the pure-white-core + neutral-shadow visual baseline (with click-through lock & hover transport toolbar).
+- **Intuitive Non-Interrupting Right-Click Return**:
+  - Right-clicking anywhere on the 3D scene or right-hand inspector drawer while an album is pulled out immediately returns it to its shelf slot **without ever interrupting or switching the currently playing track**.
+- **Built-in v4.0 Core Engine Retained**:
+  - **Real per-song album covers** inside NetEase / QQ Music / Spotify playlists, **unlimited multi-page 3D shelf (15/page)** + `Library Drawer` + **Pin Top 3 Hero Ledge**, **4-tier synced lyrics** (NetEase, QQ, local `.lrc`, LRCLIB), and **5 native `1.0×` live-video panoramic window worlds** with HTTP `206` Range streaming.
 
 ---
 
@@ -55,9 +57,9 @@
 | :---: | :---: |
 | <img src="./docs/assets/nordic-cabin.png" alt="Nordic Snow Cabin" width="100%" /> | <img src="./docs/assets/kyoto-sunny.png" alt="Kyoto Sunny Courtyard" width="100%" /> |
 
-| 🌆 Cyber Vinyl Bar (HDR Neon Frame & Megacity) | 🎤 Liquid-Glass Vinyl Lyric Stage (Mode 2) |
+| 🌆 Cyber Vinyl Bar (HDR Neon Frame & Megacity) | ✨ Playing 3D Vinyl Stage & Spatial Floating Lyrics |
 | :---: | :---: |
-| <img src="./docs/assets/neon-bar.png" alt="Cyber Vinyl Bar" width="100%" /> | <img src="./docs/assets/lyric-stage.png" alt="Vinyl Lyric Stage" width="100%" /> |
+| <img src="./docs/assets/neon-bar.png" alt="Cyber Vinyl Bar" width="100%" /> | <img src="./docs/assets/vinyl-stage-v5.png" alt="Playing 3D Vinyl Stage & Spatial Floating Lyrics" width="100%" /> |
 
 | 💿 Turntable Dust Cover, Tube Amp, Nixie Clock & Coffee | 🖼️ Editorial 3D Shelf Poster (`1600×1260`) |
 | :---: | :---: |
@@ -72,7 +74,7 @@
 | 5 Living Panoramic Window Worlds + Custom Video Import + GLSL Rain + HDR Bloom | ✅ | ✅ |
 | 4-Track Ambient Sound Mixer + Dust Cover + Nixie Clock + Tube Amp VU Meters | ✅ | ✅ |
 | Multi-Page 3D Shelf + Library Manager + Pin Top 3 + Real Per-Song Covers | ✅ | ✅ |
-| 3-Mode Synced Lyrics (Subtitle Ribbon + Vinyl Lyric Stage + LRCLIB + `.lrc`) | ✅ | ✅ |
+| Playing 3D Vinyl Stage + MineRadio 3D GLSL Spatial Floating Lyrics + LRCLIB + `.lrc` | ✅ | ✅ |
 | Online Search (Global iTunes) + Spotify OAuth PKCE + Local Folder Drop + Poster | ✅ | ✅ |
 | **NetEase Cloud Music Direct QR Login + Full Lossless Streaming + Official Lyrics** | — | ✅ |
 | **QQ Music Direct QR / WeChat Login + Streaming + Official Lyrics** | — | ✅ |
