@@ -84,12 +84,12 @@ export const DEFAULT_LYRICS_STUDIO_CONFIG: LyricsStudioConfig = {
   pauseHold: false,
 
   motionStyle: 'float',
-  motionSoftness: 0.85,
+  motionSoftness: 0.9,
   glowEnabled: true,
-  glowStrength: 0.72,
-  glowBeatReactive: true,
+  glowStrength: 0.66,
+  glowBeatReactive: false,
   starRiverEnabled: true,
-  bokehOrbsEnabled: true,
+  bokehOrbsEnabled: false,
   kineticWaveEnabled: false,
   frontierFlareEnabled: false,
   glitchIntensity: 1.0,
@@ -126,18 +126,18 @@ export interface LyricsStudioPreset {
 export const LYRICS_STUDIO_PRESETS: LyricsStudioPreset[] = [
   {
     id: 'star-float',
-    nameZh: '发光进度（默认）',
-    nameEn: 'Luminous Sweep',
+    nameZh: '渐进发光（默认）',
+    nameEn: 'Gradual Glow',
     patch: {
       displayMode: 'triple',
       translationMode: 'current',
       motionStyle: 'float',
-      motionSoftness: 0.85,
+      motionSoftness: 0.9,
       glowEnabled: true,
-      glowStrength: 0.72,
-      glowBeatReactive: true,
+      glowStrength: 0.66,
+      glowBeatReactive: false,
       starRiverEnabled: true,
-      bokehOrbsEnabled: true,
+      bokehOrbsEnabled: false,
       kineticWaveEnabled: false,
       frontierFlareEnabled: false,
       colorMode: 'auto',
@@ -350,7 +350,7 @@ export function resolveLyricFontStack(fontKey: LyricFontKey, hasCustomFont = fal
   return found ? found.stack : LYRIC_FONT_OPTIONS[0].stack;
 }
 
-const STUDIO_STORAGE_KEY = 'vinylfm-lyrics-studio-v2';
+const STUDIO_STORAGE_KEY = 'vinylfm-lyrics-studio-v3';
 const TIMING_OFFSET_STORAGE_KEY = 'vinylfm-lyric-timing-offsets-v1';
 const CUSTOM_LRC_STORAGE_KEY = 'vinylfm-custom-lrc-v1';
 const MAX_TIMING_ENTRIES = 500;

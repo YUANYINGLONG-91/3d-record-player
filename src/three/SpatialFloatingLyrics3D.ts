@@ -53,52 +53,53 @@ function resolveMotionProfile(cfg: LyricsStudioConfig): MotionProfile {
 
   if (style === 'smooth') {
     p.slideSpeed = 6.8;
-    p.edgeBoost = 0.65;
-    p.sweep = 0.25;
-    p.shimmer = 0.15;
-    p.glowLift = 0.76;
-    p.floatAmp = 0.48;
-    p.pitchSwoop = 0.06;
+    p.edgeBoost = 0.25;
+    p.sweep = 0.0;
+    p.shimmer = 0.0;
+    p.glowLift = 0.78;
+    p.floatAmp = 0.42;
+    p.pitchSwoop = 0.04;
   } else if (style === 'float') {
-    p.slideSpeed = 8.4;
-    p.edgeBoost = 1.05;
-    p.sweep = 0.65;
-    p.shimmer = 0.55;
-    p.glowLift = 1.12;
-    p.floatAmp = 1.38;
-    p.pitchSwoop = 0.16;
-  } else if (style === 'shine') {
-    p.slideSpeed = 10.2;
-    p.edgeBoost = 1.5;
-    p.sweep = 1.35;
-    p.shimmer = 1.0;
-    p.glowLift = 1.34;
-    p.floatAmp = 0.88;
-    p.pitchSwoop = 0.14;
-  } else if (style === 'glass') {
-    p.slideSpeed = 7.6;
-    p.edgeBoost = 1.2;
-    p.sweep = 0.85;
-    p.shimmer = 0.45;
-    p.glowLift = 0.96;
-    p.floatAmp = 0.92;
-    p.pitchSwoop = 0.12;
-  } else if (style === 'quick') {
-    p.slideSpeed = 15.5;
-    p.edgeBoost = 0.85;
-    p.sweep = 0.42;
-    p.shimmer = 0.26;
-    p.glowLift = 0.88;
-    p.floatAmp = 0.52;
+    // Classic MineRadio calm gradual luminous progress — zero flashing, zero strobe sparkles!
+    p.slideSpeed = 8.0;
+    p.edgeBoost = 0.32;
+    p.sweep = 0.0;
+    p.shimmer = 0.0;
+    p.glowLift = 1.0;
+    p.floatAmp = 0.85;
     p.pitchSwoop = 0.08;
+  } else if (style === 'shine') {
+    p.slideSpeed = 10.0;
+    p.edgeBoost = 1.1;
+    p.sweep = 0.95;
+    p.shimmer = 0.65;
+    p.glowLift = 1.24;
+    p.floatAmp = 0.8;
+    p.pitchSwoop = 0.1;
+  } else if (style === 'glass') {
+    p.slideSpeed = 7.4;
+    p.edgeBoost = 0.45;
+    p.sweep = 0.22;
+    p.shimmer = 0.0;
+    p.glowLift = 0.92;
+    p.floatAmp = 0.72;
+    p.pitchSwoop = 0.08;
+  } else if (style === 'quick') {
+    p.slideSpeed = 15.0;
+    p.edgeBoost = 0.35;
+    p.sweep = 0.0;
+    p.shimmer = 0.0;
+    p.glowLift = 0.86;
+    p.floatAmp = 0.45;
+    p.pitchSwoop = 0.06;
   } else if (style === 'glitch') {
     p.slideSpeed = 14.0;
-    p.edgeBoost = 1.25;
-    p.sweep = 0.62;
-    p.shimmer = 0.58;
-    p.glowLift = 1.14;
-    p.floatAmp = 0.65;
-    p.pitchSwoop = 0.09;
+    p.edgeBoost = 1.15;
+    p.sweep = 0.45;
+    p.shimmer = 0.45;
+    p.glowLift = 1.1;
+    p.floatAmp = 0.6;
+    p.pitchSwoop = 0.08;
     p.glitch = Math.max(0, Math.min(1.5, cfg.glitchIntensity));
     p.glitchSlice = Math.max(0, Math.min(1.4, cfg.glitchSlice));
     p.glitchChroma = Math.max(0, Math.min(1.6, cfg.glitchChroma));
@@ -188,13 +189,13 @@ const PROGRESS_GLOW_FRAG = /* glsl */ `
     float denom = max(0.001, uTextMax - uTextMin);
     float p = clamp((vUv.x - uTextMin) / denom, 0.0, 1.0);
 
-    // Outer optical halation blooms smoothly left-to-right as words are sung!
-    float lit = 1.0 - smoothstep(uProgress - uFeather * 0.5, uProgress + uFeather * 1.45, p);
-    float frontier = exp(-pow((p - uProgress) / max(0.04, uFeather * 1.65), 2.0))
+    // Silky, serene gradual left-to-right outer glow — zero sharp hotspot flash!
+    float lit = 1.0 - smoothstep(uProgress - uFeather * 0.95, uProgress + uFeather * 1.35, p);
+    float softLead = exp(-pow((p - uProgress) / max(0.075, uFeather * 1.9), 2.0))
                      * step(0.01, uProgress) * step(uProgress, 0.995);
 
-    float intensity = mix(0.16, 1.05, lit) + frontier * 0.55;
-    vec3 col = mix(uColor, uFrontierColor, frontier * 0.65);
+    float intensity = mix(0.10, 0.96, lit) + softLead * 0.16;
+    vec3 col = mix(uColor, uFrontierColor, lit * 0.35 + softLead * 0.25);
     gl_FragColor = vec4(col * intensity, g * uOpacity * intensity);
   }
 `;
@@ -255,13 +256,13 @@ const SPATIAL_LYRIC_FRAG = /* glsl */ `
     float denom = max(0.001, uTextMax - uTextMin);
     float p = clamp((vUv.x - uTextMin) / denom, 0.0, 1.0);
 
-    // Smooth karaoke fill & luminous moving singing frontier
-    float filled = (1.0 - smoothstep(uProgress - uFeather * 0.25, uProgress + uFeather, p)) * activeMix;
-    float edge = (1.0 - smoothstep(0.0, uFeather * 3.0, abs(p - uProgress))) * activeMix
+    // Silky gradual karaoke progress sweep (generous soft feather, zero harsh edge or flicker!)
+    float filled = (1.0 - smoothstep(uProgress - uFeather * 0.65, uProgress + uFeather * 1.15, p)) * activeMix;
+    float edge = exp(-pow((p - uProgress) / max(0.055, uFeather * 1.35), 2.0)) * activeMix
                  * step(0.01, uProgress) * step(uProgress, 0.995);
 
-    // Combine optical frontier dispersion + Cyber Glitch RGB channel split
-    float prismAmt = (edge * 0.0022 + uSolar * 0.0010 * filled) * activeMix;
+    // Subtle prism only when edgeBoost > 0.6 or Cyber Glitch is active (zero flickering on default gradual glow!)
+    float prismAmt = (edge * 0.0014 * smoothstep(0.45, 1.2, uEdgeBoost)) * activeMix;
     float glitchChromaAmt = glitchGate * (0.0032 + phaseRnd * 0.0052 + uSolar * 0.0040) * uGlitch * uGlitchChroma * activeMix;
     float totalChroma = prismAmt + glitchChromaAmt;
 
@@ -270,37 +271,33 @@ const SPATIAL_LYRIC_FRAG = /* glsl */ `
     float outMask = max(mask, max(maskR, maskB) * (0.45 + glitchGate * 0.35));
     if (outMask < 0.01) discard;
 
-    // Dual silky diagonal sunlight beams gliding across active lyrics
-    float sweepPhaseA = fract(uTime * 0.29);
-    float sweepLineA = (1.0 - smoothstep(0.0, 0.088, abs((vUv.x + vUv.y * 0.42) - (sweepPhaseA * 1.48 - 0.20)))) * activeMix;
-    float sweepPhaseB = fract(uTime * 0.17 + 0.5);
-    float sweepLineB = (1.0 - smoothstep(0.0, 0.065, abs((vUv.x - vUv.y * 0.30) - (sweepPhaseB * 1.44 - 0.18)))) * activeMix * 0.55;
+    // Optional specular sweeps & shimmer (0 in default Gradual Glow; active in Shine / Glass modes)
+    float sweepPhaseA = fract(uTime * 0.24);
+    float sweepLineA = uSweep > 0.01
+      ? (1.0 - smoothstep(0.0, 0.11, abs((vUv.x + vUv.y * 0.42) - (sweepPhaseA * 1.48 - 0.20)))) * activeMix
+      : 0.0;
+    float fineLine = uShimmer > 0.01
+      ? pow(max(0.0, sin((vUv.x - vUv.y * 0.18 + uTime * 0.72) * 40.0)), 22.0) * uShimmer * activeMix
+      : 0.0;
 
-    // Fine crystalline sparkle shimmer traveling subtly through active strokes
-    float fineLine = pow(max(0.0, sin((vUv.x - vUv.y * 0.18 + uTime * 0.88) * 44.0)), 22.0) * uShimmer * activeMix;
-
-    // Clear, unmistakable MineRadio luminous progress contrast:
-    // Unsung letters stay clean calm translucent mist -> sung letters ignite bright luminous glow with a radiant frontier!
-    vec3 unsungCol = mix(uBaseColor, uBaseColor * 0.66, activeMix);
-    vec3 sungGrad = mix(uHiColor * 1.12, vec3(1.0, 0.996, 0.97), smoothstep(0.10, 0.95, p) * 0.36);
+    // Calm translucent unsung mist -> serene luminous glowing sung highlight!
+    vec3 unsungCol = mix(uBaseColor, uBaseColor * 0.62, activeMix);
+    vec3 sungGrad = mix(uHiColor * 1.06, vec3(1.0, 0.994, 0.96), smoothstep(0.10, 0.95, p) * 0.28);
     vec3 color = mix(unsungCol, sungGrad, filled);
 
-    // Prismatic crystal frontier glint + Cyber Glitch neon magenta/cyan RGB split
-    vec3 prismSpark = vec3(maskR * 1.0, mask * 0.94, maskB * 1.06) * (edge * 0.38 + uSolar * 0.10 * filled);
-    color += prismSpark * 0.42;
+    // Optional Cyber Glitch RGB split
     color += vec3(maskR * 1.08, mask * 0.18, maskB * 1.15) * glitchGate * uGlitch * uGlitchChroma * activeMix * (0.28 + uSolar * 0.24);
 
-    // Glowing karaoke frontier & specular sunlight sweeps
-    color += mix(uGlowColor, vec3(1.0, 0.99, 0.94), 0.45) * edge * 0.52 * uEdgeBoost;
-    color += uSolarColor * (sweepLineA + sweepLineB) * uSweep * (0.08 + filled * 0.34);
-    color += uGlowColor * fineLine * (0.06 + filled * 0.22);
+    // Subtle soft glowing transition edge (restrained, never blinking!)
+    color += mix(uGlowColor, vec3(1.0, 0.99, 0.95), 0.5) * edge * 0.22 * uEdgeBoost;
+    color += uSolarColor * sweepLineA * uSweep * (0.08 + filled * 0.26);
+    color += uGlowColor * fineLine * (0.06 + filled * 0.18);
 
-    // Beat-reactive solar radiance lift on sung glyphs
-    color = mix(color, color + uSolarColor * 0.36, uSolar * activeMix * (0.16 + filled * 0.52));
-    color += uSolarColor * edge * uSolar * 0.32 * uEdgeBoost;
+    // Gentle damped beat warmth only when beat-reactive is explicitly enabled (uSolar = 0 by default)
+    color = mix(color, color + uSolarColor * 0.24, uSolar * activeMix * (0.12 + filled * 0.38));
 
-    // Gentle alpha emphasis: unsung active letters slightly softer translucent, sung letters 100% solid radiant
-    float activeAlphaLift = mix(1.0, mix(0.74, 1.0, filled + edge * 0.35), activeMix);
+    // Smooth gradual alpha emphasis: calm translucent unsung -> 100% solid glowing sung
+    float activeAlphaLift = mix(1.0, mix(0.70, 1.0, filled + edge * 0.18), activeMix);
 
     // Optical luminance floor so glyphs always read as pure suspended light
     float lum = dot(color, vec3(0.299, 0.587, 0.114));
@@ -864,6 +861,11 @@ export class SpatialFloatingLyrics3D {
   private masterFade = 0;
   private activeTextMin = 0.15;
   private activeTextMax = 0.85;
+  // 60 FPS continuous playback clock & damped progress/energy for liquid-smooth gradual sweep (zero 4Hz stepping or flashing!)
+  private smoothClockSec = 0;
+  private lastPropTimeSec = -1;
+  private liveProgress = 0;
+  private smoothEnergy = 0;
 
   constructor() {
     this.root.name = 'spatial-floating-lyrics-3d';
@@ -1012,7 +1014,7 @@ export class SpatialFloatingLyrics3D {
             uTextMin: { value: 0.1 },
             uTextMax: { value: 0.9 },
             uOpacity: { value: 0 },
-            uFeather: { value: 0.055 },
+            uFeather: { value: 0.105 },
             uCurve: { value: 0 },
             uColor: { value: this.liveGlowColor.clone() },
             uFrontierColor: { value: this.liveSolarColor.clone() },
@@ -1038,7 +1040,7 @@ export class SpatialFloatingLyrics3D {
           uTextMin: { value: 0.1 },
           uTextMax: { value: 0.9 },
           uOpacity: { value: 0 },
-          uFeather: { value: 0.052 },
+          uFeather: { value: 0.085 },
           uSolar: { value: 0 },
           uSweep: { value: isActive ? 0.72 : 0.0 },
           uShimmer: { value: isActive ? 0.55 : 0.0 },
@@ -1119,6 +1121,8 @@ export class SpatialFloatingLyrics3D {
   public setLyrics(lines: LyricLine[]): void {
     this.lyrics = lines;
     this.lastActiveIdx = -999;
+    this.liveProgress = 0;
+    this.lastPropTimeSec = -1;
     this.clearUnusedRowTextures();
   }
 
@@ -1271,9 +1275,25 @@ export class SpatialFloatingLyrics3D {
     fallbackArtist?: string
   ): void {
     this.elapsed += dt;
-    const e = Math.max(0, Math.min(1, audioEnergy));
+    const rawE = Math.max(0, Math.min(1, audioEnergy));
+    // Smoothly damp energy so optional beat warmth breathes gently rather than strobing/flashing!
+    this.smoothEnergy += (rawE - this.smoothEnergy) * (1 - Math.exp(-3.2 * dt));
+    const e = this.smoothEnergy;
     const cfg = this.config;
     const profile = resolveMotionProfile(cfg);
+
+    // 60 FPS continuous sub-frame clock interpolation (eliminates 4Hz HTMLAudio timeupdate stair-steps!)
+    if (this.lastPropTimeSec < 0 || Math.abs(currentTime - this.lastPropTimeSec) > 0.001) {
+      const drift = currentTime - this.smoothClockSec;
+      if (!isPlaying || this.lastPropTimeSec < 0 || Math.abs(drift) > 0.42) {
+        this.smoothClockSec = currentTime;
+      } else {
+        this.smoothClockSec += drift * 0.35;
+      }
+      this.lastPropTimeSec = currentTime;
+    } else if (isPlaying) {
+      this.smoothClockSec = Math.min(Math.max(duration, currentTime + 1), this.smoothClockSec + dt);
+    }
 
     // Smooth color interpolation
     const ck = 1 - Math.exp(-5.0 * dt);
@@ -1344,7 +1364,7 @@ export class SpatialFloatingLyrics3D {
 
     this.root.visible = true;
 
-    const effectiveTime = Math.max(0, currentTime + this.timingOffsetSec);
+    const effectiveTime = Math.max(0, this.smoothClockSec + this.timingOffsetSec);
     const hasSynced = this.lyrics.length > 0;
     const activeIdx = hasSynced ? findActiveLyricIndex(this.lyrics, effectiveTime) : 0;
     const effectiveIdx = activeIdx >= 0 ? activeIdx : 0;
@@ -1352,17 +1372,24 @@ export class SpatialFloatingLyrics3D {
     if (effectiveIdx !== this.lastActiveIdx) {
       this.lastActiveIdx = effectiveIdx;
       this.transitionPulse = 1.0;
+      this.liveProgress = 0;
     }
     this.transitionPulse *= Math.exp(-Math.max(3.5, profile.slideSpeed * 0.78) * dt);
 
-    let progressInLine = 1.0;
+    let targetProgress = 1.0;
     if (hasSynced && this.lyrics[effectiveIdx]) {
       const curr = this.lyrics[effectiveIdx];
       const next = this.lyrics[effectiveIdx + 1];
       const start = curr.time;
       const end = next ? next.time : Math.max(duration, start + 4.5);
-      progressInLine = Math.max(0, Math.min(1, (effectiveTime - start) / Math.max(0.35, end - start)));
+      targetProgress = Math.max(0, Math.min(1, (effectiveTime - start) / Math.max(0.35, end - start)));
     }
+    if (Math.abs(targetProgress - this.liveProgress) > 0.35) {
+      this.liveProgress = targetProgress;
+    } else {
+      this.liveProgress += (targetProgress - this.liveProgress) * (1 - Math.exp(-12.0 * dt));
+    }
+    const progressInLine = hasSynced ? this.liveProgress : 1.0;
 
     const allowedOffsets = getAllowedOffsets(cfg.displayMode, cfg.customLineCount);
     const rowStep = 0.84 * Math.max(0.65, Math.min(1.6, cfg.contextSpread));
@@ -1423,7 +1450,7 @@ export class SpatialFloatingLyrics3D {
         row.targetY = -row.offset * rowStep + (isActive ? 0.04 : 0) - this.transitionPulse * 0.2;
         row.targetZ = isActive ? 0.2 : -Math.pow(absOff, 1.1) * 0.25;
         row.targetScale = isActive
-          ? 1.1 + beatEnergy * 0.032
+          ? 1.1 + beatEnergy * 0.014
           : absOff === 1
             ? 0.78
             : absOff === 2
@@ -1476,15 +1503,15 @@ export class SpatialFloatingLyrics3D {
       // Readability Silhouette
       row.shadowMat.opacity = row.liveOpacity * (isActive ? 0.88 : 0.48);
 
-      // Progressive Left-to-Right Optical Halation Glow on Active Row (illuminates word-by-word with singing progress!)
+      // Progressive Left-to-Right Optical Halation Glow on Active Row (silky steady gradual fill!)
       if (row.glowMat && row.glowMesh) {
         const gu = row.glowMat.uniforms;
         (gu.uColor.value as THREE.Color).copy(this.liveGlowColor);
-        (gu.uFrontierColor.value as THREE.Color).copy(this.liveSolarColor).lerp(new THREE.Color('#ffffff'), 0.35);
+        (gu.uFrontierColor.value as THREE.Color).copy(this.liveSolarColor).lerp(new THREE.Color('#ffffff'), 0.3);
         gu.uProgress.value = hasSynced ? progressInLine : 1.0;
         gu.uCurve.value = cfg.curveAmount;
         const glowGain = cfg.glowEnabled ? cfg.glowStrength * profile.glowLift : 0;
-        const glowOp = row.liveOpacity * Math.min(1.0, glowGain * (0.72 + beatEnergy * 0.42));
+        const glowOp = row.liveOpacity * Math.min(0.92, glowGain * (0.76 + beatEnergy * 0.2));
         gu.uOpacity.value = glowOp;
         row.glowMesh.visible = glowOp > 0.008;
       }
@@ -1509,13 +1536,13 @@ export class SpatialFloatingLyrics3D {
     this.frontierFlareMesh.visible = this.frontierFlareMat.opacity > 0.01;
     this.frontierFlareMesh.scale.set(1.0 + beatEnergy * 0.32, 0.85 + beatEnergy * 0.25, 1);
 
-    // Warm Sun-Bloom Halo
+    // Calm warm ambient sun-bloom behind active line (smooth, zero strobe!)
     const targetBloomOp = cfg.glowEnabled
-      ? (0.16 + beatEnergy * 0.16) * cfg.glowStrength * profile.glowLift * this.masterFade * (0.45 + 0.55 * stageEase)
+      ? (0.14 + beatEnergy * 0.08) * cfg.glowStrength * profile.glowLift * this.masterFade * (0.45 + 0.55 * stageEase)
       : 0;
-    this.bloomMat.opacity += (targetBloomOp - this.bloomMat.opacity) * (1 - Math.exp(-8 * dt));
+    this.bloomMat.opacity += (targetBloomOp - this.bloomMat.opacity) * (1 - Math.exp(-5 * dt));
     this.bloomMesh.visible = this.bloomMat.opacity > 0.006;
-    const bScale = 1.0 + beatEnergy * 0.14;
+    const bScale = 1.0 + beatEnergy * 0.05;
     this.bloomMesh.scale.set(bScale, bScale, 1);
   }
 

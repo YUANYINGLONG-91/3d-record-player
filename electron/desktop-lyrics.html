@@ -132,8 +132,8 @@
         background: linear-gradient(
           90deg,
           var(--lyric-highlight) 0%,
-          var(--lyric-highlight) var(--fill, 100%),
-          var(--lyric-primary) calc(var(--fill, 100%) + 6%),
+          var(--lyric-highlight) calc(var(--fill, 100%) - 4%),
+          var(--lyric-primary) calc(var(--fill, 100%) + 8%),
           var(--lyric-primary) 100%
         );
         -webkit-background-clip: text;
@@ -236,6 +236,9 @@
       const bridge = window.auralisDesktopLyrics;
 
       let lastLineText = '';
+      let targetFillPct = 100;
+      let liveFillPct = 100;
+      let fillRatePerSec = 22;
       let localSizeMul = 1.0;
       let remoteSizeScale = 1.0;
       let localLinesOverride = null;
@@ -333,6 +336,8 @@
         if (nextText !== lastLineText) {
           lastLineText = nextText;
           mainEl.textContent = nextText;
+          liveFillPct = Math.max(0, Math.min(100, (data.progressInLine ?? 0) * 100));
+          targetFillPct = liveFillPct;
           scrollOffset = 0;
           scrollDir = -1;
           scrollHoldUntil = performance.now() + 900;
@@ -344,8 +349,11 @@
           }
         }
 
-        const pct = Math.max(4, Math.min(100, Math.round((data.progressInLine ?? 1) * 100)));
-        mainEl.style.setProperty('--fill', `${pct}%`);
+        const nextPct = Math.max(0, Math.min(100, (data.progressInLine ?? 1) * 100));
+        if (nextPct > targetFillPct + 0.2) {
+          fillRatePerSec = Math.max(4, Math.min(60, (nextPct - targetFillPct) * 3.6));
+        }
+        targetFillPct = nextPct;
         transEl.textContent = data.trans || data.nextLine || '';
         btnPlay.textContent = data.isPlaying ? '⏸' : '▶';
         isPlayingLive = Boolean(data.isPlaying);
@@ -399,6 +407,20 @@
       function tick(now) {
         const dt = Math.min(0.05, (now - lastTick) / 1000);
         lastTick = now;
+
+        // 0. Buttery 60 FPS continuous karaoke progress fill (zero 250ms stair-steps!)
+        if (isPlayingLive) {
+          const pred = Math.min(100, targetFillPct + fillRatePerSec * dt * 0.35);
+          if (Math.abs(targetFillPct - liveFillPct) > 28) {
+            liveFillPct = targetFillPct;
+          } else {
+            liveFillPct += (pred - liveFillPct) * (1 - Math.exp(-9 * dt));
+            liveFillPct = Math.min(100, liveFillPct + (liveFillPct < targetFillPct ? 0 : fillRatePerSec * dt * 0.22));
+          }
+        } else {
+          liveFillPct += (targetFillPct - liveFillPct) * (1 - Math.exp(-10 * dt));
+        }
+        mainEl.style.setProperty('--fill', `${Math.max(0, Math.min(100, liveFillPct)).toFixed(2)}%`);
 
         // 1. Auto-marquee horizontal scroll for long lyrics (no ugly "..." truncation!)
         const overflow = mainEl.scrollWidth - viewportEl.clientWidth;
