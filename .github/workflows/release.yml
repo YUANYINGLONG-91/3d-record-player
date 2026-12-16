@@ -1,4 +1,4 @@
-name: Release Desktop Apps (Win / macOS / Linux)
+name: Release Desktop Apps (Windows & Linux)
 
 on:
   push:
@@ -18,7 +18,6 @@ on:
         default: all
         options:
           - all
-          - mac
           - win
           - linux
 
@@ -26,7 +25,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.event_name == 'workflow_dispatch' && (inputs.tag || github.run_id) || github.ref }}
+  group: release-core-${{ github.event_name == 'workflow_dispatch' && (inputs.tag || github.run_id) || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -124,67 +123,17 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  build-mac:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'mac'
-    name: Build macOS (.dmg)
-    # Use macos-15-intel (separate Intel pool, supported until Nov 2027) to avoid macos-latest arm64 queue timeouts.
-    # Pure-JS dependencies allow electron-builder to package both arm64 and x64 DMGs cleanly on macos-15-intel.
-    runs-on: macos-15-intel
-    timeout-minutes: 25
-    continue-on-error: true
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.tag || github.ref }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-
-      - name: Cache Electron & electron-builder binaries
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/Library/Caches/electron
-            ~/Library/Caches/electron-builder
-          key: electron-mac-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            electron-mac-
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build web renderer
-        run: npm run build
-
-      - name: Package macOS DMGs (arm64 + x64)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npx electron-builder --mac dmg --publish never
-
-      - name: Upload macOS artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-mac
-          path: release/*.dmg
-          if-no-files-found: error
-          retention-days: 3
-
   publish-release:
     name: Publish GitHub Release Assets
-    needs: [build-win, build-linux, build-mac]
+    needs: [build-win, build-linux]
     if: |
       always() &&
       (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) &&
-      (needs.build-win.result == 'success' || needs.build-linux.result == 'success' || needs.build-mac.result == 'success')
+      (needs.build-win.result == 'success' || needs.build-linux.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Download all built release artifacts
+      - name: Download built release artifacts
         uses: actions/download-artifact@v4
         with:
           pattern: release-*
