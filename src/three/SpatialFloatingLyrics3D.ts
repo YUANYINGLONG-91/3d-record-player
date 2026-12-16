@@ -152,6 +152,53 @@ const SPATIAL_LYRIC_VERT = /* glsl */ `
  * - Authentic MineRadio horizontal slice Glitch + RGB chromatic split + beat burst when Glitch mode is active
  * - Beat-reactive solar radiance + optical luminance floor
  */
+/**
+ * Progressive-Glow Halation Fragment Shader (MineRadio Luminous Progress Sweep):
+ * - Keeps the outer optical halo calm behind unsung words and blooms radiantly left-to-right
+ *   strictly as the singing progress sweeps through each letter!
+ */
+const PROGRESS_GLOW_VERT = /* glsl */ `
+  uniform float uCurve;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    vec3 pos = position;
+    pos.z -= (pos.x * pos.x) * 0.015 * uCurve;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+  }
+`;
+
+const PROGRESS_GLOW_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D uMap;
+  uniform float uProgress;
+  uniform float uTextMin;
+  uniform float uTextMax;
+  uniform float uOpacity;
+  uniform float uFeather;
+  uniform vec3 uColor;
+  uniform vec3 uFrontierColor;
+  varying vec2 vUv;
+
+  void main() {
+    if (uOpacity <= 0.003) discard;
+    float g = texture2D(uMap, vUv).a;
+    if (g < 0.004) discard;
+
+    float denom = max(0.001, uTextMax - uTextMin);
+    float p = clamp((vUv.x - uTextMin) / denom, 0.0, 1.0);
+
+    // Outer optical halation blooms smoothly left-to-right as words are sung!
+    float lit = 1.0 - smoothstep(uProgress - uFeather * 0.5, uProgress + uFeather * 1.45, p);
+    float frontier = exp(-pow((p - uProgress) / max(0.04, uFeather * 1.65), 2.0))
+                     * step(0.01, uProgress) * step(uProgress, 0.995);
+
+    float intensity = mix(0.16, 1.05, lit) + frontier * 0.55;
+    vec3 col = mix(uColor, uFrontierColor, frontier * 0.65);
+    gl_FragColor = vec4(col * intensity, g * uOpacity * intensity);
+  }
+`;
+
 const SPATIAL_LYRIC_FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D uMap;
@@ -232,29 +279,34 @@ const SPATIAL_LYRIC_FRAG = /* glsl */ `
     // Fine crystalline sparkle shimmer traveling subtly through active strokes
     float fineLine = pow(max(0.0, sin((vUv.x - vUv.y * 0.18 + uTime * 0.88) * 44.0)), 22.0) * uShimmer * activeMix;
 
-    // Luminous unsung -> radiant sung gradient
-    vec3 sungGrad = mix(uHiColor, vec3(1.0, 0.992, 0.96), smoothstep(0.15, 0.95, p) * 0.34);
-    vec3 color = mix(uBaseColor, sungGrad, filled * 0.94);
+    // Clear, unmistakable MineRadio luminous progress contrast:
+    // Unsung letters stay clean calm translucent mist -> sung letters ignite bright luminous glow with a radiant frontier!
+    vec3 unsungCol = mix(uBaseColor, uBaseColor * 0.66, activeMix);
+    vec3 sungGrad = mix(uHiColor * 1.12, vec3(1.0, 0.996, 0.97), smoothstep(0.10, 0.95, p) * 0.36);
+    vec3 color = mix(unsungCol, sungGrad, filled);
 
     // Prismatic crystal frontier glint + Cyber Glitch neon magenta/cyan RGB split
-    vec3 prismSpark = vec3(maskR * 1.0, mask * 0.92, maskB * 1.08) * (edge * 0.32 + uSolar * 0.10 * filled);
-    color += prismSpark * 0.40;
+    vec3 prismSpark = vec3(maskR * 1.0, mask * 0.94, maskB * 1.06) * (edge * 0.38 + uSolar * 0.10 * filled);
+    color += prismSpark * 0.42;
     color += vec3(maskR * 1.08, mask * 0.18, maskB * 1.15) * glitchGate * uGlitch * uGlitchChroma * activeMix * (0.28 + uSolar * 0.24);
 
-    // Specular sweeps & diamond shimmer
-    color += uGlowColor * edge * 0.28 * uEdgeBoost;
-    color += uSolarColor * (sweepLineA + sweepLineB) * uSweep * (0.14 + filled * 0.36);
-    color += uGlowColor * fineLine * (0.10 + filled * 0.24);
+    // Glowing karaoke frontier & specular sunlight sweeps
+    color += mix(uGlowColor, vec3(1.0, 0.99, 0.94), 0.45) * edge * 0.52 * uEdgeBoost;
+    color += uSolarColor * (sweepLineA + sweepLineB) * uSweep * (0.08 + filled * 0.34);
+    color += uGlowColor * fineLine * (0.06 + filled * 0.22);
 
-    // Beat-reactive solar radiance lift
-    color = mix(color, color + uSolarColor * 0.34, uSolar * activeMix * (0.26 + filled * 0.46));
-    color += uSolarColor * edge * uSolar * 0.26 * uEdgeBoost;
+    // Beat-reactive solar radiance lift on sung glyphs
+    color = mix(color, color + uSolarColor * 0.36, uSolar * activeMix * (0.16 + filled * 0.52));
+    color += uSolarColor * edge * uSolar * 0.32 * uEdgeBoost;
+
+    // Gentle alpha emphasis: unsung active letters slightly softer translucent, sung letters 100% solid radiant
+    float activeAlphaLift = mix(1.0, mix(0.74, 1.0, filled + edge * 0.35), activeMix);
 
     // Optical luminance floor so glyphs always read as pure suspended light
     float lum = dot(color, vec3(0.299, 0.587, 0.114));
-    color += vec3(max(0.0, 0.35 - lum));
+    color += vec3(max(0.0, 0.32 - lum));
 
-    gl_FragColor = vec4(color, outMask * uOpacity);
+    gl_FragColor = vec4(color, outMask * uOpacity * activeAlphaLift);
   }
 `;
 
@@ -748,7 +800,7 @@ interface RowSlot {
   shadowMesh: THREE.Mesh;
   shadowMat: THREE.MeshBasicMaterial;
   glowMesh: THREE.Mesh | null;
-  glowMat: THREE.MeshBasicMaterial | null;
+  glowMat: THREE.ShaderMaterial | null;
   offset: number; // -3..+3
   currentKey: string;
   targetY: number;
@@ -950,14 +1002,24 @@ export class SpatialFloatingLyrics3D {
       shadowMesh.renderOrder = isActive ? 20 : 19;
       group.add(shadowMesh);
 
-      let glowMat: THREE.MeshBasicMaterial | null = null;
+      let glowMat: THREE.ShaderMaterial | null = null;
       let glowMesh: THREE.Mesh | null = null;
       if (isActive) {
-        glowMat = new THREE.MeshBasicMaterial({
-          map: this.emptyTex,
-          color: this.liveGlowColor.clone(),
+        glowMat = new THREE.ShaderMaterial({
+          uniforms: {
+            uMap: { value: this.emptyTex },
+            uProgress: { value: 0 },
+            uTextMin: { value: 0.1 },
+            uTextMax: { value: 0.9 },
+            uOpacity: { value: 0 },
+            uFeather: { value: 0.055 },
+            uCurve: { value: 0 },
+            uColor: { value: this.liveGlowColor.clone() },
+            uFrontierColor: { value: this.liveSolarColor.clone() },
+          },
+          vertexShader: PROGRESS_GLOW_VERT,
+          fragmentShader: PROGRESS_GLOW_FRAG,
           transparent: true,
-          opacity: 0,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
           depthTest: false,
@@ -1129,7 +1191,7 @@ export class SpatialFloatingLyrics3D {
       row.currentKey = '';
       row.coreMat.uniforms.uMap.value = this.emptyTex;
       row.shadowMat.map = this.emptyTex;
-      if (row.glowMat) row.glowMat.map = this.emptyTex;
+      if (row.glowMat) row.glowMat.uniforms.uMap.value = this.emptyTex;
       row.targetOpacity = 0;
     }
   }
@@ -1344,8 +1406,9 @@ export class SpatialFloatingLyrics3D {
           row.shadowMat.map = bundle.shadowTexture;
           row.shadowMat.needsUpdate = true;
           if (row.glowMat && bundle.glowTexture) {
-            row.glowMat.map = bundle.glowTexture;
-            row.glowMat.needsUpdate = true;
+            row.glowMat.uniforms.uMap.value = bundle.glowTexture;
+            row.glowMat.uniforms.uTextMin.value = bundle.textMin;
+            row.glowMat.uniforms.uTextMax.value = bundle.textMax;
           }
         }
         const ctxAlpha = Math.max(0.12, Math.min(0.88, cfg.contextOpacity));
@@ -1413,12 +1476,17 @@ export class SpatialFloatingLyrics3D {
       // Readability Silhouette
       row.shadowMat.opacity = row.liveOpacity * (isActive ? 0.88 : 0.48);
 
-      // Sculpted 4-Tier Optical Halation Glow on Active Row
+      // Progressive Left-to-Right Optical Halation Glow on Active Row (illuminates word-by-word with singing progress!)
       if (row.glowMat && row.glowMesh) {
-        row.glowMat.color.copy(this.liveGlowColor);
+        const gu = row.glowMat.uniforms;
+        (gu.uColor.value as THREE.Color).copy(this.liveGlowColor);
+        (gu.uFrontierColor.value as THREE.Color).copy(this.liveSolarColor).lerp(new THREE.Color('#ffffff'), 0.35);
+        gu.uProgress.value = hasSynced ? progressInLine : 1.0;
+        gu.uCurve.value = cfg.curveAmount;
         const glowGain = cfg.glowEnabled ? cfg.glowStrength * profile.glowLift : 0;
-        row.glowMat.opacity = row.liveOpacity * Math.min(0.95, glowGain * (0.62 + beatEnergy * 0.42));
-        row.glowMesh.visible = row.glowMat.opacity > 0.008;
+        const glowOp = row.liveOpacity * Math.min(1.0, glowGain * (0.72 + beatEnergy * 0.42));
+        gu.uOpacity.value = glowOp;
+        row.glowMesh.visible = glowOp > 0.008;
       }
 
       row.group.visible = row.liveOpacity > 0.008;
