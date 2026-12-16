@@ -92,7 +92,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npx electron-builder --mac dmg --publish never
+        run: npx electron-builder --mac dmg --arm64 --x64 --publish never
 
       - name: Upload macOS DMGs to GitHub Release
         uses: softprops/action-gh-release@v2
