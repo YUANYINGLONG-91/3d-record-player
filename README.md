@@ -2,7 +2,7 @@
 
 <img src="./build/icon.png" alt="VinylFM Icon" width="96" height="96" />
 
-# VinylFM v5.1 — 3D Vinyl Record Player & Spatial Lyrics Stage
+# VinylFM v5.2 — 3D Vinyl Record Player & Spatial Lyrics Stage
 
 **English** | [简体中文](./README.zh-CN.md)
 
@@ -30,15 +30,15 @@
 
 ---
 
-## What's New in VinylFM v5.1
+## What's New in VinylFM v5.2
 
-- **Centered NetEase-Style Monumental 3D Spinning Vinyl Stage (Auto Camera Elevation + Seamless Room-to-Stage Morph)**:
-  - The moment a song starts playing, the camera smoothly elevates and pulls back — keeping the **entire lower 3D walnut credenza and all 12 records crisp, brightly lit, and directly clickable**, while the back wall and live window gracefully dissolve into a deep velvet cover-palette cosmos.
-  - A **centered, monumental 192-segment 3D spinning vinyl centerpiece** rises above the shelf with the **large circular ultra-HD real-song album cover (64% diameter) rotating directly inside the glossy jet-black micro-grooved 180g LP** — framed by a machined satin-brass bezel, stroboscope rim, feathered cover-palette rim aura, and an articulated chrome S-tonearm + crimson MC cartridge tracking the outer black grooves.
+- **IMAX-Scale Centered NetEase-Style 3D Spinning Vinyl Stage (Elevated Wide Vista + Seamless Morph)**:
+  - The moment a song starts playing, the camera smoothly elevates and pulls back into a grand theater vista — keeping the **entire lower 3D walnut credenza and all 12 records crisp, brightly lit, and directly clickable**, while the back wall and live window dissolve into a deep velvet cover-palette cosmos.
+  - A **massive, centered 192-segment 3D spinning vinyl centerpiece** rises above the shelf with the **large circular ultra-HD real-song album cover (64% diameter) rotating directly inside the glossy jet-black micro-grooved 180g LP** — framed by a machined satin-brass bezel, breathing audio-reactive outer resonance ring, stroboscope rim, and an articulated chrome S-tonearm + crimson MC cartridge tracking the outer black grooves.
   - **Effortless Return & 1-Click Mode Toggle**: Clicking any shelf record mid-playback smoothly glides the camera back down to inspect (without pausing music!), **right-clicking** returns the record and floats back up into the Vinyl Stage, and pausing seamlessly restores the panoramic live-video window room. Toggle **`Stage` / `Window`** anytime right from the bottom bar.
-- **MineRadio-Grade 4-Layer Optical 3D GLSL Spatial Floating Lyrics + Flowing Star River**:
-  - Lyrics float directly in 3D space **right across the centered spinning vinyl cover** with authentic parallax depth and zero blocking UI boxes.
-  - Built with a **4-layer optical pipeline** modeled directly on `XxHuberrr/Mineradio`: (1) feathered dark-obsidian readability silhouette (zero rectangular card, crisp even over white album art), (2) **4-tier Gaussian + 8-direction radial optical halation glow** (`AdditiveBlending`), (3) **GLSL luminous core shader** with smooth left-to-right progress frontier, **continuous diagonal sunlight sweep**, crystalline micro-shimmer, and **true optical Gaussian depth-of-field bokeh** on surrounding context lines, plus (4) a **260-particle 5-lane sinusoidal 3D Star River** streaming softly through the active lyric band.
+- **Cinema-Scale MineRadio 5-Layer Optical 3D Spatial Floating Lyrics + Kinetic Frontier VFX**:
+  - Large, curved IMAX-arc lyrics float directly in 3D space **right across the centered spinning vinyl cover** with authentic parallax depth and zero blocking UI boxes.
+  - Powered by a **5-layer optical pipeline**: (1) feathered dark-obsidian readability silhouette (zero rectangular card, crisp even over bright album art), (2) **4-tier Gaussian + 8-direction radial optical halation glow** (`AdditiveBlending`), (3) **curved kinetic GLSL core shader** with **live syllable 3D wave-lift**, **prismatic RGB dispersion glint along the singing frontier**, dual diagonal sunlight sweeps, crystalline micro-shimmer, and **true optical Gaussian depth-of-field bokeh** on surrounding context lines, (4) an **anamorphic horizontal lens-flare streak** gliding word-by-word with the singing frontier, and (5) a **420-particle 5-lane sinusoidal 3D Star River + 36 floating cinema bokeh light-orbs**.
   - Cycle **`3D Lyrics` (3-line) / `1-Line` / `5-Line` / `Off`** from the bottom bar; Electron transparent desktop floating lyrics upgraded to match the pure-white-core + neutral-shadow baseline.
 - **Intuitive Non-Interrupting Right-Click Return**:
   - Right-clicking anywhere on the 3D scene or right-hand inspector drawer while an album is pulled out immediately returns it to its shelf slot **without ever interrupting or switching the currently playing track**.

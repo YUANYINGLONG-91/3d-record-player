@@ -35,11 +35,11 @@ const COSMOS_FRAGMENT_SHADER = /* glsl */ `
     vec3 deepBase = vec3(0.009, 0.009, 0.013);
     vec3 col = mix(deepBase, uPrimary * 0.08, 0.25);
 
-    // Centered breathing studio nebula radiating softly behind the spinning vinyl centerpiece
-    vec2 center = vec2(0.50, 0.63);
-    float dMain = length((uv - center) * vec2(1.42, 1.08));
-    float haloOuter = exp(-dMain * dMain * 4.2) * (0.24 + uAudioEnergy * 0.14);
-    float haloInner = exp(-dMain * dMain * 11.5) * (0.14 + uAudioEnergy * 0.10);
+    // Centered breathing studio nebula radiating softly behind the monumental spinning vinyl centerpiece
+    vec2 center = vec2(0.50, 0.64);
+    float dMain = length((uv - center) * vec2(1.38, 1.04));
+    float haloOuter = exp(-dMain * dMain * 3.4) * (0.28 + uAudioEnergy * 0.16);
+    float haloInner = exp(-dMain * dMain * 9.5) * (0.16 + uAudioEnergy * 0.12);
 
     col += uPrimary * haloOuter * 0.44;
     col += uAccent * haloInner * 0.34;
@@ -195,6 +195,8 @@ export class HeroVinylBackdrop3D {
   private coverArtMat: THREE.MeshPhysicalMaterial;
   private coverArtMesh: THREE.Mesh;
   private underGlowMat: THREE.MeshBasicMaterial;
+  private pulseRingMat: THREE.MeshBasicMaterial;
+  private pulseRingMesh: THREE.Mesh;
   private strobeLedMat: THREE.MeshStandardMaterial;
 
   private heroSpotLight: THREE.PointLight;
@@ -237,12 +239,12 @@ export class HeroVinylBackdrop3D {
       transparent: true,
       depthWrite: false,
     });
-    this.cosmosMesh = new THREE.Mesh(new THREE.PlaneGeometry(34, 24), this.cosmosMat);
-    this.cosmosMesh.position.set(0, 4.2, -3.2);
+    this.cosmosMesh = new THREE.Mesh(new THREE.PlaneGeometry(42, 28), this.cosmosMat);
+    this.cosmosMesh.position.set(0, 4.6, -3.45);
     this.root.add(this.cosmosMesh);
 
-    // 2. Centered Monumental Spinning Vinyl Turntable Rig (sits gracefully above credenza, behind 3D floating lyrics)
-    this.stageRig.position.set(0, 5.05, -1.88);
+    // 2. Centered Monumental Spinning Vinyl Turntable Rig (grand IMAX centerpiece above credenza)
+    this.stageRig.position.set(0, 5.46, -1.96);
     this.root.add(this.stageRig);
 
     const brushedMetalMat = new THREE.MeshStandardMaterial({
@@ -301,10 +303,24 @@ export class HeroVinylBackdrop3D {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const haloRing = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 1.92), this.underGlowMat);
+    const haloRing = new THREE.Mesh(new THREE.PlaneGeometry(1.96, 1.96), this.underGlowMat);
     haloRing.rotation.x = -Math.PI / 2;
     haloRing.position.y = -0.048;
     this.deckGroup.add(haloRing);
+
+    // Delicate audio-reactive luminous outer resonance ring pulsing softly around the turntable rim
+    this.pulseRingMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#ffdca2'),
+      transparent: true,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.pulseRingMesh = new THREE.Mesh(new THREE.RingGeometry(0.566, 0.573, 128), this.pulseRingMat);
+    this.pulseRingMesh.rotation.x = -Math.PI / 2;
+    this.pulseRingMesh.position.y = -0.012;
+    this.deckGroup.add(this.pulseRingMesh);
 
     // Rotating Machined Direct-Drive Platter
     const platterPts = [
@@ -465,34 +481,34 @@ export class HeroVinylBackdrop3D {
     this.tonearmPivot.add(this.tonearmLiftGroup);
     this.deckGroup.add(this.tonearmPivot);
 
-    // Centered, upright-tilted monumental spinning vinyl centerpiece!
+    // Centered, grand IMAX-scale upright-tilted spinning vinyl centerpiece!
     this.deckGroup.position.set(0, 0, 0);
-    this.deckGroup.rotation.set(1.08, 0.0, 0.0);
-    this.deckGroup.scale.setScalar(2.48);
+    this.deckGroup.rotation.set(1.14, 0.0, 0.0);
+    this.deckGroup.scale.setScalar(3.38);
     this.stageRig.add(this.deckGroup);
 
-    // Sculpted 3-Point Leica Studio Lighting: grazing highlights on black micro-grooves + clean balanced cover art illumination
-    this.heroSpotLight = new THREE.PointLight('#ffedd8', 0, 13, 1.35);
-    this.heroSpotLight.position.set(-3.2, 2.4, 2.2);
+    // Sculpted 3-Point Leica Studio Lighting calibrated for the grand 3.38x vinyl centerpiece
+    this.heroSpotLight = new THREE.PointLight('#ffedd8', 0, 16, 1.3);
+    this.heroSpotLight.position.set(-4.0, 2.8, 2.8);
     this.stageRig.add(this.heroSpotLight);
 
-    this.heroRimLight = new THREE.PointLight('#e09f3e', 0, 11, 1.4);
-    this.heroRimLight.position.set(3.2, 1.6, 1.8);
+    this.heroRimLight = new THREE.PointLight('#e09f3e', 0, 14, 1.35);
+    this.heroRimLight.position.set(4.0, 1.9, 2.2);
     this.stageRig.add(this.heroRimLight);
 
-    this.coverFillLight = new THREE.PointLight('#fff8ee', 0, 9, 1.6);
-    this.coverFillLight.position.set(0.0, -0.4, 2.8);
+    this.coverFillLight = new THREE.PointLight('#fff8ee', 0, 11, 1.55);
+    this.coverFillLight.position.set(0.0, -0.4, 3.4);
     this.stageRig.add(this.coverFillLight);
 
-    // 3. Subtle Deep-Space Ambient Starlight Motes flanking the upper obsidian backdrop
-    const moteCount = 72;
+    // 3. Subtle Deep-Space Ambient Starlight Motes across the wider elevated obsidian vista
+    const moteCount = 96;
     const positions = new Float32Array(moteCount * 3);
     this.starBasePos = new Float32Array(moteCount * 3);
     for (let i = 0; i < moteCount; i++) {
       const s = (i + 1) * 1.6180339;
-      const x = Math.sin(s * 17.3) * 6.2;
-      const y = 3.1 + Math.abs(Math.sin(s * 9.7)) * 3.9;
-      const z = -2.95 + Math.cos(s * 13.1) * 1.1;
+      const x = Math.sin(s * 17.3) * 8.2;
+      const y = 3.1 + Math.abs(Math.sin(s * 9.7)) * 5.2;
+      const z = -3.15 + Math.cos(s * 13.1) * 1.2;
       positions[i * 3] = x;
       positions[i * 3 + 1] = y;
       positions[i * 3 + 2] = z;
@@ -579,9 +595,9 @@ export class HeroVinylBackdrop3D {
 
     // Smooth cinematic rise-in & gentle organic levitation breath
     this.coverPulse *= Math.exp(-5.5 * dt);
-    const floatBreath = Math.sin(this.elapsed * 0.92) * 0.032;
-    this.stageRig.position.y = THREE.MathUtils.lerp(4.15, 5.06, ease) + floatBreath;
-    this.stageRig.position.z = THREE.MathUtils.lerp(-3.1, -1.88, ease);
+    const floatBreath = Math.sin(this.elapsed * 0.92) * 0.036;
+    this.stageRig.position.y = THREE.MathUtils.lerp(4.45, 5.46, ease) + floatBreath;
+    this.stageRig.position.z = THREE.MathUtils.lerp(-3.25, -1.96, ease);
     const rigScale = THREE.MathUtils.lerp(0.74, 1.0, ease) + this.coverPulse * 0.025;
     this.stageRig.scale.setScalar(rigScale);
 
@@ -599,15 +615,19 @@ export class HeroVinylBackdrop3D {
     this.tonearmPivot.rotation.y = -this.armAngle;
     this.tonearmLiftGroup.rotation.x = -this.armLift;
 
-    // Audio-reactive feathered rim aura & calibrated studio lighting
+    // Audio-reactive feathered rim aura, breathing resonance ring & calibrated studio lighting
     this.underGlowMat.color.copy(this.liveAccent);
-    this.underGlowMat.opacity = (0.22 + e * 0.26) * ease;
-    this.strobeLedMat.emissiveIntensity = (isPlaying ? 2.1 : 0.4) * ease;
+    this.underGlowMat.opacity = (0.24 + e * 0.28) * ease;
+    this.pulseRingMat.color.copy(this.liveAccent).lerp(new THREE.Color('#fff1cc'), 0.42);
+    this.pulseRingMat.opacity = (0.14 + e * 0.34) * ease;
+    const pScale = 1.0 + e * 0.032 + Math.sin(this.elapsed * 2.2) * 0.006;
+    this.pulseRingMesh.scale.setScalar(pScale);
+    this.strobeLedMat.emissiveIntensity = (isPlaying ? 2.2 : 0.4) * ease;
 
-    this.heroSpotLight.intensity = 2.05 * ease;
+    this.heroSpotLight.intensity = 2.45 * ease;
     this.heroRimLight.color.copy(this.liveAccent);
-    this.heroRimLight.intensity = (1.3 + e * 0.9) * ease;
-    this.coverFillLight.intensity = 0.52 * ease;
+    this.heroRimLight.intensity = (1.55 + e * 1.05) * ease;
+    this.coverFillLight.intensity = 0.6 * ease;
 
     // Drifting ambient starlight motes
     this.starMat.opacity = 0.34 * ease;
@@ -631,6 +651,8 @@ export class HeroVinylBackdrop3D {
     this.coverArtMesh.geometry.dispose();
     this.underGlowMat.map?.dispose();
     this.underGlowMat.dispose();
+    this.pulseRingMesh.geometry.dispose();
+    this.pulseRingMat.dispose();
     this.strobeLedMat.dispose();
     this.starMat.dispose();
     this.starPoints.geometry.dispose();

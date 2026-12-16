@@ -948,9 +948,9 @@ export class VinylShelfEngine {
     this.cameraAnimating = true;
     switch (preset) {
       case 'playing-stage':
-        // Centered monumental NetEase-style spinning vinyl + MineRadio 3D floating lyrics above full clickable credenza!
-        this.camTargetPos.set(0.0, 4.02, 10.05);
-        this.camTargetLook.set(0.0, 3.16, -0.35);
+        // Elevated & pulled-back IMAX vista: monumental centered spinning vinyl + large MineRadio 3D floating lyrics above full clickable credenza!
+        this.camTargetPos.set(0.0, 4.65, 11.45);
+        this.camTargetLook.set(0.0, 3.68, -0.35);
         break;
       case 'turntable':
         this.camTargetPos.set(-0.34, 3.42, 3.85);
