@@ -5,31 +5,41 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to attach builds to (e.g. v5.3.2); leave empty to test build only'
+        required: false
+        type: string
+        default: ''
+      platform:
+        description: 'Target platform(s) to build'
+        required: false
+        type: choice
+        default: all
+        options:
+          - all
+          - mac
+          - win
+          - linux
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && (inputs.tag || github.run_id) || github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  build-release:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            platform: win
-            args: '--win portable'
-          - os: macos-latest
-            platform: mac
-            args: '--mac dmg'
-          - os: ubuntu-latest
-            platform: linux
-            args: '--linux AppImage'
-
-    runs-on: ${{ matrix.os }}
-
+  build-win:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'win'
+    name: Build Windows (.exe)
+    runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -37,25 +47,166 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
+      - name: Cache Electron & electron-builder binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: electron-win-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            electron-win-
+
       - name: Install dependencies
         run: npm ci
 
       - name: Build web renderer
         run: npm run build
 
-      - name: Package Electron app (${{ matrix.platform }})
+      - name: Package Windows portable executable
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npx electron-builder ${{ matrix.args }} --publish never
+        run: npx electron-builder --win portable --publish never
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-win
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  build-linux:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'linux'
+    name: Build Linux (.AppImage)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Cache Electron & electron-builder binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: electron-linux-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            electron-linux-
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web renderer
+        run: npm run build
+
+      - name: Package Linux AppImage
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --linux AppImage --publish never
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: release/*.AppImage
+          if-no-files-found: error
+          retention-days: 3
+
+  build-mac:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'mac'
+    name: Build macOS (.dmg)
+    # Use macos-15-intel (separate Intel pool, supported until Nov 2027) to avoid macos-latest arm64 queue timeouts.
+    # Pure-JS dependencies allow electron-builder to package both arm64 and x64 DMGs cleanly on macos-15-intel.
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Cache Electron & electron-builder binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+          key: electron-mac-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            electron-mac-
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web renderer
+        run: npm run build
+
+      - name: Package macOS DMGs (arm64 + x64)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac dmg --publish never
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-mac
+          path: release/*.dmg
+          if-no-files-found: error
+          retention-days: 3
+
+  publish-release:
+    name: Publish GitHub Release Assets
+    needs: [build-win, build-linux, build-mac]
+    if: |
+      always() &&
+      (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) &&
+      (needs.build-win.result == 'success' || needs.build-linux.result == 'success' || needs.build-mac.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download all built release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist-release
+          merge-multiple: true
+
+      - name: Check downloaded artifacts
+        id: artifacts
+        shell: bash
+        run: |
+          mkdir -p dist-release
+          COUNT=$(find dist-release -maxdepth 1 -type f | wc -l)
+          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+          ls -lh dist-release || true
 
       - name: Upload artifacts to GitHub Release
+        if: steps.artifacts.outputs.count != '0'
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v')
         with:
-          files: |
-            release/*.exe
-            release/*.dmg
-            release/*.AppImage
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: dist-release/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
