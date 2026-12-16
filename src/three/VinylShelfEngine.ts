@@ -526,21 +526,10 @@ export class VinylShelfEngine {
 
     const picked = this.pickScene(e);
 
-    // Clean Right-Click (drag < 6px): Quick-play & dock directly onto the standalone Turntable Easel!
+    // Clean Right-Click (drag < 6px): Return inspected album back to shelf without interrupting playback!
     if (e.button === 2 && this.pointerDownButton === 2) {
-      if (picked?.albumId) {
-        const asm = this.assemblies.get(picked.albumId);
-        if (asm) {
-          this.callbacks.onQuickPlayAlbum?.(asm.album);
-          return;
-        }
-      }
       if (this.selectedId) {
-        const sel = this.assemblies.get(this.selectedId);
-        if (sel) {
-          this.callbacks.onQuickPlayAlbum?.(sel.album);
-          return;
-        }
+        this.selectAlbum(null);
       }
       return;
     }

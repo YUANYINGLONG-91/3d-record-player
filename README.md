@@ -40,7 +40,7 @@
   - **4-Tier Universal Lyrics**: NetEase & QQ official lyrics + bilingual translations, local `.lrc` sibling files in dropped folders, and free **LRCLIB** synced LRC fallback for Spotify, iTunes, and local audio.
 - **Real Per-Song Album Artwork Inside Playlists**: Playing any track from a NetEase, QQ Music, or Spotify playlist dynamically swaps the **standalone 3D Turntable Easel Stand**, **spinning LP center label**, **bottom player thumbnail**, **Lyric Stage**, and **tracklist thumbnails** to THAT SONG'S actual album artwork while keeping the playlist sleeve untouched in its shelf slot.
 - **Unlimited Multi-Page 3D Shelf & Full Library Manager**: Removed the 15-record sync cap — sync up to 150+ playlists & saved albums with instant lazy track hydration, smooth **15-per-page 3D shelf paging** (`‹ Page 1 / N ›` + `[` / `]` hotkeys), **Pin up to 3 favorites** to the Top Wall Hero Ledge, and a **Library Drawer** to filter, search, pin, reorder, and jump straight to any shelf page.
-- **Fixed-Slot 3D Layout + Direct Play-to-Easel Docking**: Playing or inspecting a record no longer shifts neighboring albums across bays; clicking Play immediately flies the sleeve smoothly onto the standalone brass easel stand next to the turntable (right-clicking any shelf record also quick-plays onto the easel).
+- **Fixed-Slot 3D Layout + Direct Play-to-Easel Docking**: Playing or inspecting a record no longer shifts neighboring albums across bays; clicking Play immediately flies the sleeve smoothly onto the standalone brass easel stand next to the turntable, and right-clicking while inspecting puts the record straight back on the shelf without interrupting music.
 - **Native `1.0×` Live Window Video & Local Range Streaming**: Restored natural `1.0×` playback speed across all 5 real `.mp4` window worlds and added HTTP `206 Partial Content` streaming in the Electron server so local videos play smoothly from frame one.
 
 ---
@@ -111,7 +111,7 @@ npm run desktop:build
 | `Space` | Play / Pause Turntable |
 | `Esc` | Exit Lyric Stage / close drawers / return inspected record |
 | `←` / `→` | Step through records while inspecting |
-| `Right-Click` on record | Quick-play & dock directly onto the standalone Turntable Easel |
+| `Right-Click` while inspecting | Return inspected record to shelf without interrupting playback |
 | `Drag / Scroll` | Orbit & zoom the 3D listening room |
 
 ---
