@@ -31,6 +31,7 @@ interface TurntableBarProps {
   duration: number;
   streamSource: StreamSourceKind;
   spatialLyricDensity: SpatialLyricDensity;
+  lyricsStudioOpen: boolean;
   cinemaStageEnabled: boolean;
   isDesktop?: boolean;
   desktopLyricsOpen?: boolean;
@@ -42,6 +43,7 @@ interface TurntableBarProps {
   onPrevTrack: () => void;
   onNextTrack: () => void;
   onCyclePlaybackMode: () => void;
+  onToggleLyricsStudio: () => void;
   onCycleSpatialLyricDensity: () => void;
   onToggleCinemaStage: () => void;
   onToggleDesktopLyrics?: () => void;
@@ -83,6 +85,7 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
   duration,
   streamSource,
   spatialLyricDensity,
+  lyricsStudioOpen,
   cinemaStageEnabled,
   isDesktop = false,
   desktopLyricsOpen = false,
@@ -94,6 +97,7 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
   onPrevTrack,
   onNextTrack,
   onCyclePlaybackMode,
+  onToggleLyricsStudio,
   onCycleSpatialLyricDensity,
   onToggleCinemaStage,
   onToggleDesktopLyrics,
@@ -122,21 +126,13 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
   const albumLabel = getActiveTrackAlbumLabel(album, track);
 
   const lyricBtnLabel =
-    spatialLyricDensity === 'triple'
+    spatialLyricDensity === 'off'
       ? lang === 'zh'
-        ? '悬浮词'
-        : '3D Lyrics'
-      : spatialLyricDensity === 'single'
-        ? lang === 'zh'
-          ? '单行词'
-          : '1-Line'
-        : spatialLyricDensity === 'cinema'
-          ? lang === 'zh'
-            ? '5行词'
-            : '5-Line'
-          : lang === 'zh'
-            ? '词:关'
-            : 'Off';
+        ? '词:关'
+        : 'Lyrics Off'
+      : lang === 'zh'
+        ? '歌词工坊'
+        : 'Lyrics FX';
 
   return (
     <div className="turntable-bar active">
@@ -229,12 +225,16 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
 
         <button
           type="button"
-          className={`crackle-toggle ${spatialLyricDensity !== 'off' ? 'on' : ''}`}
-          onClick={onCycleSpatialLyricDensity}
+          className={`crackle-toggle lyrics-studio-trigger ${spatialLyricDensity !== 'off' || lyricsStudioOpen ? 'on' : ''}`}
+          onClick={onToggleLyricsStudio}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            onCycleSpatialLyricDensity();
+          }}
           title={
             lang === 'zh'
-              ? '切换 3D 空间悬浮歌词行数（3行 → 单行 → 5行 → 关闭）'
-              : 'Cycle 3D Floating Lyrics (3-Line -> 1-Line -> 5-Line -> Off)'
+              ? '左键打开「歌词工坊」（动效 / 字体 / 色彩 / 校准 / 桌面歌词）· 右键快捷切换行数'
+              : 'Click to open Lyrics Studio (Motion / Fonts / Colors / Timing / Desktop) · Right-click to cycle lines'
           }
         >
           <MessageSquareQuote size={13} />

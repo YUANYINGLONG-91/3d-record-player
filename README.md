@@ -41,8 +41,8 @@
 ### 2. Playing Vinyl Stage & 3D Spatial Floating Lyrics
 - **Seamless Stage Elevation**: Starting playback glides the camera smoothly upward into a wide starry vista — dissolving the back wall into a deep cover-tinted cosmos where a monumental 192-segment 3D spinning vinyl record rises with the song's large circular HD cover art, stroboscope rim, breathing resonance ring, and articulated chrome S-tonearm, while keeping the entire lower walnut shelf bright and directly clickable.
 - **5-Layer Optical 3D Spatial Lyrics**: Curved widescreen 3D lyrics float directly in front of the spinning vinyl with feathered readability shadows, multi-tier Gaussian optical halation, live 3D syllable wave-lift, prismatic frontier glint, anamorphic progress flare, optical depth-of-field bokeh on surrounding lines, and a flowing 3D Star River.
-- **Instant Mode Switching**: Click any shelf record mid-playback to glide down and inspect without stopping the music, pause to return to the panoramic window room, or toggle **Stage / Window** and **3D Lyrics** (`3-Line / 1-Line / 5-Line / Off`) anytime from the bottom player bar.
-- **Universal Lyrics & Desktop Overlay**: Supports NetEase & QQ official bilingual lyrics, local `.lrc` files in dropped folders, automatic LRCLIB synced fallback, plus an always-on-top transparent floating desktop lyrics window with click-through lock in the Electron client.
+- **Lyrics Studio (Full Customization)**: Open the 4-tab Lyrics Studio right from the player bar to pick from **5 one-click presets** (*Starlight Float*, *Radiant Shine*, *Liquid Glass*, *Cyber Glitch*, *Cinema Poetry*), switch among **6 motion styles** (including horizontal slice-tear & RGB-split **Cyber Glitch**), configure display lines (`1–7`), bilingual translation strategies, 3D position/scale/curve/DOF blur, tri-channel colors, **8 built-in fonts or local `.ttf/.otf/.woff2` uploads**, per-song timing calibration (`±5.0s`), and custom `.lrc` import.
+- **Universal Lyrics & Transparent Desktop Overlay**: Supports NetEase & QQ official bilingual lyrics, local `.lrc` files in dropped folders, and automatic LRCLIB synced fallback. The Electron desktop client adds an always-on-top transparent floating lyrics window with live style & custom font sync, particle cinema FX, 3D line transitions, smooth auto-marquee scrolling, remembered window position, and global `Ctrl+Alt+L` click-through lock.
 
 ### 3. Living Panoramic Window Worlds & Ambient Mixer
 - **5 Real-Video Window Scenes**: Switch between *Rainy Tokyo Jazz Loft*, *Malibu Golden Sunset*, *Nordic Snow Cabin*, *Kyoto Sunny Courtyard*, and *Cyber Vinyl Bar* — featuring live looping window footage, optical GLSL rain-on-glass refraction, and HDR selective cinema bloom.
@@ -123,7 +123,7 @@ npm run desktop:build
 | `Esc` | Close drawers or return inspected record |
 | `←` / `→` | Step through records while inspecting |
 | `Right-Click` while inspecting | Return inspected record to shelf without interrupting playback |
-| `Double-Click` a record | Spin and play immediately |
+| `Ctrl+Alt+L` (Desktop) | Lock / unlock transparent desktop lyrics click-through globally |
 | `Drag / Scroll` | Orbit & zoom the 3D listening room |
 
 ---

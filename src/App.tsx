@@ -41,9 +41,24 @@ import {
 } from './services/customBackgroundStore';
 import { CURATED_ALBUMS } from './data/curatedAlbums';
 import { VinylShelfEngine, type RenderQualityMode } from './three/VinylShelfEngine';
-import type { SpatialLyricDensity } from './three/SpatialFloatingLyrics3D';
 import { VinylAudioEngine, type PlaybackSnapshot } from './audio/VinylAudioEngine';
-import { findActiveLyricIndex } from './audio/lyricsParser';
+import { findActiveLyricIndex, parseSyncedLyrics } from './audio/lyricsParser';
+import {
+  clearCustomLyricFontFromDb,
+  DEFAULT_LYRICS_STUDIO_CONFIG,
+  getSongCustomLrc,
+  getSongLyricKey,
+  getSongTimingOffset,
+  loadCustomLyricFontFromDb,
+  loadLyricsStudioConfig,
+  resolveLyricFontStack,
+  saveCustomLyricFontToDb,
+  saveLyricsStudioConfig,
+  setSongCustomLrc,
+  setSongTimingOffset,
+  type LyricsStudioConfig,
+  type SpatialDisplayMode,
+} from './types/lyricsStudio';
 import {
   compressImageFileToDataUrl,
   loadPreferences,
@@ -78,10 +93,11 @@ import { TurntableBar } from './components/TurntableBar';
 import { MusicAccountsModal } from './components/MusicAccountsModal';
 import { SharePosterModal } from './components/SharePosterModal';
 import { SceneStudioPopover } from './components/SceneStudioPopover';
+import { LyricsStudioPopover } from './components/LyricsStudioPopover';
 import { buildAlbumFromLocalAudioFiles, extractDroppedFilesAndFolder } from './utils/localAudioParser';
 
 const PLAYBACK_MODES: PlaybackMode[] = ['sequential', 'repeat-all', 'repeat-one', 'shuffle'];
-const SPATIAL_LYRIC_DENSITIES: SpatialLyricDensity[] = ['triple', 'single', 'cinema', 'off'];
+const SPATIAL_LYRIC_DENSITIES: SpatialDisplayMode[] = ['triple', 'single', 'dual', 'cinema', 'off'];
 
 export function App() {
   const { lang, toggleLang, t } = useI18n();
@@ -150,11 +166,13 @@ export function App() {
     const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('vinylfm_cinema_stage_v5') : null;
     return saved !== '0';
   });
-  const [spatialLyricDensity, setSpatialLyricDensity] = useState<SpatialLyricDensity>(() => {
-    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('vinylfm_lyric_density_v5') : null;
-    return saved === 'single' || saved === 'cinema' || saved === 'off' ? saved : 'triple';
-  });
+  const [lyricsStudioConfig, setLyricsStudioConfig] = useState<LyricsStudioConfig>(() => loadLyricsStudioConfig());
+  const [lyricsStudioOpen, setLyricsStudioOpen] = useState(false);
+  const [customFontDataUrl, setCustomFontDataUrl] = useState<string | null>(null);
+  const [lyricTimingOffset, setLyricTimingOffset] = useState(0);
+  const [customLrcText, setCustomLrcText] = useState('');
   const [desktopLyricsOpen, setDesktopLyricsOpen] = useState(false);
+  const [desktopLyricsLocked, setDesktopLyricsLocked] = useState(false);
   const [playback, setPlayback] = useState<PlaybackSnapshot>({
     isPlaying: false,
     loading: false,
@@ -188,6 +206,89 @@ export function App() {
   const activeTrack = playingAlbum
     ? playingAlbum.tracks[playingTrackIdx] ?? playingAlbum.tracks[0] ?? null
     : null;
+
+  const activeSongKey = useMemo(
+    () => getSongLyricKey(playingAlbum, activeTrack),
+    [playingAlbum, activeTrack]
+  );
+
+  const effectiveLyrics = useMemo(() => {
+    if (customLrcText.trim()) {
+      const parsed = parseSyncedLyrics(customLrcText);
+      if (parsed.length > 0) return parsed;
+    }
+    return playback.lyrics;
+  }, [customLrcText, playback.lyrics]);
+
+  // Restore saved per-song timing offset & custom LRC whenever active track changes
+  useEffect(() => {
+    const savedOffset = getSongTimingOffset(activeSongKey);
+    const savedLrc = getSongCustomLrc(activeSongKey) || '';
+    setLyricTimingOffset(savedOffset);
+    setCustomLrcText(savedLrc);
+    engineRef.current?.setLyricTimingOffset(savedOffset);
+  }, [activeSongKey]);
+
+  const updateLyricsStudioConfig = useCallback(
+    (patch: Partial<LyricsStudioConfig>) => {
+      setLyricsStudioConfig((prev) => {
+        const next = { ...prev, ...patch };
+        saveLyricsStudioConfig(next);
+        engineRef.current?.setLyricsStudioConfig(next, Boolean(customFontDataUrl));
+        return next;
+      });
+    },
+    [customFontDataUrl]
+  );
+
+  const resetLyricsStudioConfig = useCallback(() => {
+    const fresh = { ...DEFAULT_LYRICS_STUDIO_CONFIG };
+    saveLyricsStudioConfig(fresh);
+    setLyricsStudioConfig(fresh);
+    engineRef.current?.setLyricsStudioConfig(fresh, Boolean(customFontDataUrl));
+  }, [customFontDataUrl]);
+
+  const handleUploadCustomLyricFont = useCallback(
+    async (file: File) => {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+        if (!dataUrl) return;
+        const cleanName = file.name.replace(/\.[^.]+$/, '').slice(0, 26);
+        const ok = await saveCustomLyricFontToDb(cleanName, dataUrl);
+        if (ok) {
+          setCustomFontDataUrl(dataUrl);
+          setLyricsStudioConfig((prev) => {
+            const next: LyricsStudioConfig = {
+              ...prev,
+              fontKey: 'custom',
+              customFontName: cleanName,
+            };
+            saveLyricsStudioConfig(next);
+            engineRef.current?.setLyricsStudioConfig(next, true);
+            return next;
+          });
+        }
+      };
+      reader.readAsDataURL(file);
+    },
+    []
+  );
+
+  const handleClearCustomLyricFont = useCallback(async () => {
+    await clearCustomLyricFontFromDb();
+    setCustomFontDataUrl(null);
+    setLyricsStudioConfig((prev) => {
+      const next: LyricsStudioConfig = {
+        ...prev,
+        fontKey: prev.fontKey === 'custom' ? 'sans' : prev.fontKey,
+        customFontName: '',
+      };
+      saveLyricsStudioConfig(next);
+      engineRef.current?.setLyricsStudioConfig(next, false);
+      return next;
+    });
+  }, []);
 
   const goToPage = useCallback((nextPage: number) => {
     const maxPage = Math.max(0, Math.ceil(albumsRef.current.length / SHELF_PAGE_SIZE) - 1);
@@ -443,15 +544,42 @@ export function App() {
     const unsubLyrics = window.auralisDesktop?.onDesktopLyricsState?.((open) => {
       setDesktopLyricsOpen(open);
     });
+    const unsubLock = window.auralisDesktop?.onDesktopLyricsLockState?.((locked) => {
+      setDesktopLyricsLocked(locked);
+    });
     return () => {
       unsubMedia?.();
       unsubLyrics?.();
+      unsubLock?.();
     };
   }, []);
 
-  // Push live synced lyrics to Electron Desktop Floating Lyrics window whenever active
+  // Push live synced lyrics + full Lyrics Studio styling & FX to Electron Desktop Floating Lyrics window
   useEffect(() => {
     if (!isDesktop || !desktopLyricsOpen) return;
+    const resolvedColors = engineRef.current?.getResolvedLyricColorsHex() ?? {
+      primary: '#e8f1fb',
+      highlight: '#fff1c2',
+      glow: '#f4b95a',
+    };
+    const fontFamily = resolveLyricFontStack(lyricsStudioConfig.fontKey, Boolean(customFontDataUrl));
+    const styleFields = {
+      fontFamily,
+      customFontDataUrl: lyricsStudioConfig.fontKey === 'custom' ? customFontDataUrl : null,
+      fontWeight: lyricsStudioConfig.fontWeight,
+      letterSpacing: lyricsStudioConfig.letterSpacing,
+      primaryColor: resolvedColors.primary,
+      highlightColor: resolvedColors.highlight,
+      glowColor: resolvedColors.glow,
+      sizeScale: lyricsStudioConfig.desktopSize,
+      opacity: lyricsStudioConfig.desktopOpacity,
+      linesMode: lyricsStudioConfig.desktopLines,
+      align: lyricsStudioConfig.desktopAlign,
+      highlightFollow: lyricsStudioConfig.desktopHighlightFollow,
+      cinemaFx: lyricsStudioConfig.desktopCinemaFx,
+      energy: playback.isPlaying ? audioRef.current?.getLiveEnergy() ?? 0 : 0,
+    };
+
     if (!playingAlbum) {
       window.auralisDesktop?.updateDesktopLyrics?.({
         trackTitle: 'VinylFM',
@@ -459,40 +587,46 @@ export function App() {
         line: lang === 'zh' ? 'VinylFM · 等待播放同步歌词' : 'VinylFM · Ready to spin',
         isPlaying: false,
         progressInLine: 1,
+        ...styleFields,
       });
       return;
     }
 
     const tr = playingAlbum.tracks[playingTrackIdx] ?? playingAlbum.tracks[0];
-    const lines = playback.lyrics;
-    const idx = findActiveLyricIndex(lines, playback.currentTime);
+    const lines = effectiveLyrics;
+    const adjustedTime = Math.max(0, playback.currentTime + lyricTimingOffset);
+    const idx = findActiveLyricIndex(lines, adjustedTime);
     const curr = idx >= 0 ? lines[idx] : lines[0];
     const next = idx >= 0 && idx + 1 < lines.length ? lines[idx + 1] : null;
     let progressInLine = 1;
     if (curr) {
       const start = curr.time;
       const end = next ? next.time : Math.max(playback.duration, start + 4.5);
-      progressInLine = Math.max(0, Math.min(1, (playback.currentTime - start) / Math.max(0.4, end - start)));
+      progressInLine = Math.max(0, Math.min(1, (adjustedTime - start) / Math.max(0.4, end - start)));
     }
 
     window.auralisDesktop?.updateDesktopLyrics?.({
       trackTitle: tr?.title || playingAlbum.title,
       artist: tr?.artist || playingAlbum.artist,
       line: curr?.text || `${tr?.title || playingAlbum.title} — ${tr?.artist || playingAlbum.artist}`,
-      trans: curr?.trans,
+      trans: lyricsStudioConfig.translationMode !== 'off' ? curr?.trans : undefined,
       nextLine: next?.text,
       isPlaying: playback.isPlaying,
       progressInLine,
+      ...styleFields,
     });
   }, [
     isDesktop,
     desktopLyricsOpen,
     playingAlbum,
     playingTrackIdx,
-    playback.lyrics,
+    effectiveLyrics,
+    lyricTimingOffset,
     playback.currentTime,
     playback.duration,
     playback.isPlaying,
+    lyricsStudioConfig,
+    customFontDataUrl,
     lang,
   ]);
 
@@ -541,21 +675,26 @@ export function App() {
       });
       engine.setEnergyProvider(() => audio.getLiveEnergy());
       engine.setCinemaStageEnabled(cinemaStageEnabled);
-      engine.setSpatialLyricDensity(spatialLyricDensity);
+      engine.setLyricsStudioConfig(lyricsStudioConfig, Boolean(customFontDataUrl));
       engineRef.current = engine;
     }
 
     void (async () => {
       await handleSpotifyWebCallbackIfPresent();
-      const [storedAlbums, prefs, ncmProf, qqProf, spProf, savedCustomBg] = await Promise.all([
+      const [storedAlbums, prefs, ncmProf, qqProf, spProf, savedCustomBg, savedFont] = await Promise.all([
         loadStoredAlbums(),
         loadPreferences(),
         fetchNeteaseProfile(),
         fetchQqProfile(),
         fetchSpotifyProfile(),
         loadSavedCustomBackground(),
+        loadCustomLyricFontFromDb(),
       ]);
       if (!active) return;
+      if (savedFont?.dataUrl) {
+        setCustomFontDataUrl(savedFont.dataUrl);
+        engineRef.current?.setLyricsStudioConfig(loadLyricsStudioConfig(), true);
+      }
       if (savedCustomBg) {
         setCustomBg(savedCustomBg);
         engineRef.current?.setCustomBackground(savedCustomBg);
@@ -659,8 +798,8 @@ export function App() {
   ]);
 
   useEffect(() => {
-    engineRef.current?.setLyricsData(playback.lyrics);
-  }, [playback.lyrics]);
+    engineRef.current?.setLyricsData(effectiveLyrics);
+  }, [effectiveLyrics]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -688,6 +827,8 @@ export function App() {
         else if (uploadOpen) setUploadOpen(false);
         else if (accountsOpen) setAccountsOpen(false);
         else if (posterOpen) setPosterOpen(false);
+        else if (lyricsStudioOpen) setLyricsStudioOpen(false);
+        else if (sceneStudioOpen) setSceneStudioOpen(false);
         else if (libraryOpen) setLibraryOpen(false);
         else if (selectedAlbum) engineRef.current?.selectAlbum(null);
       } else if (e.key === ' ' && playingAlbum) {
@@ -709,6 +850,8 @@ export function App() {
     uploadOpen,
     accountsOpen,
     posterOpen,
+    lyricsStudioOpen,
+    sceneStudioOpen,
     libraryOpen,
     selectedAlbum,
     playingAlbum,
@@ -1311,7 +1454,8 @@ export function App() {
         currentTime={playback.currentTime}
         duration={playback.duration}
         streamSource={playback.streamSource}
-        spatialLyricDensity={spatialLyricDensity}
+        spatialLyricDensity={lyricsStudioConfig.displayMode}
+        lyricsStudioOpen={lyricsStudioOpen}
         cinemaStageEnabled={cinemaStageEnabled}
         isDesktop={isDesktop}
         desktopLyricsOpen={desktopLyricsOpen}
@@ -1337,12 +1481,14 @@ export function App() {
           const idx = PLAYBACK_MODES.indexOf(playbackMode);
           setPlaybackMode(PLAYBACK_MODES[(idx + 1) % PLAYBACK_MODES.length]);
         }}
+        onToggleLyricsStudio={() => {
+          setSceneStudioOpen(false);
+          setLyricsStudioOpen((v) => !v);
+        }}
         onCycleSpatialLyricDensity={() => {
-          const idx = SPATIAL_LYRIC_DENSITIES.indexOf(spatialLyricDensity);
+          const idx = SPATIAL_LYRIC_DENSITIES.indexOf(lyricsStudioConfig.displayMode);
           const next = SPATIAL_LYRIC_DENSITIES[(idx + 1) % SPATIAL_LYRIC_DENSITIES.length];
-          setSpatialLyricDensity(next);
-          localStorage.setItem('vinylfm_lyric_density_v5', next);
-          engineRef.current?.setSpatialLyricDensity(next);
+          updateLyricsStudioConfig({ displayMode: next });
         }}
         onToggleCinemaStage={() => {
           const next = !cinemaStageEnabled;
@@ -1391,12 +1537,61 @@ export function App() {
         </button>
       </div>
 
+      {/* MineRadio-Inspired 4-Tab Lyrics Studio Popover */}
+      <LyricsStudioPopover
+        isOpen={lyricsStudioOpen}
+        onClose={() => setLyricsStudioOpen(false)}
+        config={lyricsStudioConfig}
+        onUpdateConfig={updateLyricsStudioConfig}
+        onResetConfig={resetLyricsStudioConfig}
+        hasCustomFont={Boolean(customFontDataUrl)}
+        onUploadCustomFont={(file) => void handleUploadCustomLyricFont(file)}
+        onClearCustomFont={() => void handleClearCustomLyricFont()}
+        currentTrackLabel={
+          activeTrack
+            ? `${activeTrack.title} — ${activeTrack.artist || playingAlbum?.artist || ''}`
+            : playingAlbum?.title || ''
+        }
+        hasActiveTrack={Boolean(playingAlbum)}
+        timingOffset={lyricTimingOffset}
+        onChangeTimingOffset={(val) => {
+          const saved = setSongTimingOffset(activeSongKey, val);
+          setLyricTimingOffset(saved);
+          engineRef.current?.setLyricTimingOffset(saved);
+        }}
+        hasCustomLrc={Boolean(customLrcText.trim())}
+        customLrcText={customLrcText}
+        onSaveCustomLrc={(raw) => {
+          setSongCustomLrc(activeSongKey, raw);
+          setCustomLrcText(raw);
+        }}
+        onClearCustomLrc={() => {
+          setSongCustomLrc(activeSongKey, null);
+          setCustomLrcText('');
+        }}
+        isDesktop={isDesktop}
+        desktopLyricsOpen={desktopLyricsOpen}
+        desktopLyricsLocked={desktopLyricsLocked}
+        onToggleDesktopLyrics={isDesktop ? () => void handleToggleDesktopLyrics() : undefined}
+        onToggleDesktopLock={
+          isDesktop
+            ? () => window.auralisDesktop?.setDesktopLyricsLock?.(!desktopLyricsLocked)
+            : undefined
+        }
+        onResetDesktopPosition={
+          isDesktop ? () => window.auralisDesktop?.resetDesktopLyricsPosition?.() : undefined
+        }
+      />
+
       {/* Bottom-Right Visual Scene Studio, 4-Track Mixer & Share Poster */}
       <div className="bottom-right-controls">
         <div className="bottom-right-action-row">
           <SceneStudioPopover
             isOpen={sceneStudioOpen}
-            onToggleOpen={() => setSceneStudioOpen((v) => !v)}
+            onToggleOpen={() => {
+              setLyricsStudioOpen(false);
+              setSceneStudioOpen((v) => !v);
+            }}
             scene={ambiance}
             onSelectScene={handleChangeAmbiance}
             customBg={customBg}

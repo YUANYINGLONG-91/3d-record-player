@@ -1,8 +1,15 @@
 import * as THREE from 'three';
 import type { AlbumPalette, LyricLine } from '../types/album';
+import {
+  DEFAULT_LYRICS_STUDIO_CONFIG,
+  resolveLyricFontStack,
+  type LyricMotionStyle,
+  type LyricsStudioConfig,
+  type SpatialDisplayMode,
+} from '../types/lyricsStudio';
 import { findActiveLyricIndex } from '../audio/lyricsParser';
 
-export type SpatialLyricDensity = 'triple' | 'single' | 'cinema' | 'off';
+export type SpatialLyricDensity = SpatialDisplayMode;
 
 interface LyricRowBundle {
   coreTexture: THREE.CanvasTexture;
@@ -13,10 +20,97 @@ interface LyricRowBundle {
   hasTrans: boolean;
 }
 
+interface MotionProfile {
+  slideSpeed: number;
+  edgeBoost: number;
+  sweep: number;
+  shimmer: number;
+  glowLift: number;
+  floatAmp: number;
+  pitchSwoop: number;
+  glitch: number;
+  glitchSlice: number;
+  glitchChroma: number;
+  glitchRate: number;
+}
+
+function resolveMotionProfile(cfg: LyricsStudioConfig): MotionProfile {
+  const style: LyricMotionStyle = cfg.motionStyle;
+  const soft = Math.max(0.3, Math.min(1.4, cfg.motionSoftness));
+  const p: MotionProfile = {
+    slideSpeed: 9.0,
+    edgeBoost: 1.0,
+    sweep: 0.72,
+    shimmer: 0.55,
+    glowLift: 1.0,
+    floatAmp: 1.0,
+    pitchSwoop: 0.14,
+    glitch: 0,
+    glitchSlice: 0,
+    glitchChroma: 0,
+    glitchRate: 1.0,
+  };
+
+  if (style === 'smooth') {
+    p.slideSpeed = 6.8;
+    p.edgeBoost = 0.65;
+    p.sweep = 0.25;
+    p.shimmer = 0.15;
+    p.glowLift = 0.76;
+    p.floatAmp = 0.48;
+    p.pitchSwoop = 0.06;
+  } else if (style === 'float') {
+    p.slideSpeed = 8.4;
+    p.edgeBoost = 1.05;
+    p.sweep = 0.65;
+    p.shimmer = 0.55;
+    p.glowLift = 1.12;
+    p.floatAmp = 1.38;
+    p.pitchSwoop = 0.16;
+  } else if (style === 'shine') {
+    p.slideSpeed = 10.2;
+    p.edgeBoost = 1.5;
+    p.sweep = 1.35;
+    p.shimmer = 1.0;
+    p.glowLift = 1.34;
+    p.floatAmp = 0.88;
+    p.pitchSwoop = 0.14;
+  } else if (style === 'glass') {
+    p.slideSpeed = 7.6;
+    p.edgeBoost = 1.2;
+    p.sweep = 0.85;
+    p.shimmer = 0.45;
+    p.glowLift = 0.96;
+    p.floatAmp = 0.92;
+    p.pitchSwoop = 0.12;
+  } else if (style === 'quick') {
+    p.slideSpeed = 15.5;
+    p.edgeBoost = 0.85;
+    p.sweep = 0.42;
+    p.shimmer = 0.26;
+    p.glowLift = 0.88;
+    p.floatAmp = 0.52;
+    p.pitchSwoop = 0.08;
+  } else if (style === 'glitch') {
+    p.slideSpeed = 14.0;
+    p.edgeBoost = 1.25;
+    p.sweep = 0.62;
+    p.shimmer = 0.58;
+    p.glowLift = 1.14;
+    p.floatAmp = 0.65;
+    p.pitchSwoop = 0.09;
+    p.glitch = Math.max(0, Math.min(1.5, cfg.glitchIntensity));
+    p.glitchSlice = Math.max(0, Math.min(1.4, cfg.glitchSlice));
+    p.glitchChroma = Math.max(0, Math.min(1.6, cfg.glitchChroma));
+    p.glitchRate = Math.max(0.45, Math.min(2.2, cfg.glitchRate));
+  }
+
+  p.slideSpeed = p.slideSpeed / Math.max(0.45, soft * 1.1);
+  return p;
+}
+
 /**
- * Curved IMAX-arc + live karaoke-frontier 3D kinetic vertex lift shader:
- * - Subtle concave cinema arc curving around the viewer
- * - Every word gently lifts forward & floats upward in 3D space right as the singing frontier glides through it!
+ * Curved IMAX-arc + live karaoke-frontier 3D kinetic vertex lift shader.
  */
 const SPATIAL_LYRIC_VERT = /* glsl */ `
   uniform float uProgress;
@@ -25,25 +119,26 @@ const SPATIAL_LYRIC_VERT = /* glsl */ `
   uniform float uActiveMix;
   uniform float uSolar;
   uniform float uTime;
+  uniform float uCurve;
+  uniform float uKinetic;
   varying vec2 vUv;
 
   void main() {
     vUv = uv;
     vec3 pos = position;
 
-    // Subtle concave cinema screen curve for grand 3D spatial presence
-    pos.z -= (pos.x * pos.x) * 0.015;
+    // Configurable concave cinema screen curve
+    pos.z -= (pos.x * pos.x) * 0.015 * uCurve;
 
-    // Living 3D kinetic ripple lifting the exact syllable being sung right off the plane!
-    if (uActiveMix > 0.01) {
+    // Living 3D kinetic ripple lifting the exact syllable being sung right off the plane
+    if (uActiveMix > 0.01 && uKinetic > 0.01) {
       float denom = max(0.001, uTextMax - uTextMin);
       float p = clamp((uv.x - uTextMin) / denom, 0.0, 1.0);
       float frontierGate = step(0.01, uProgress) * step(uProgress, 0.995);
-      float wave = exp(-pow((p - uProgress) / 0.11, 2.0)) * frontierGate * uActiveMix;
-      pos.y += wave * (0.042 + uSolar * 0.036);
-      pos.z += wave * (0.095 + uSolar * 0.075);
-      // Ultra-gentle breathing micro-undulation across the lyric ribbon
-      pos.y += sin(uv.x * 5.2 - uTime * 1.4) * 0.012 * uActiveMix;
+      float wave = exp(-pow((p - uProgress) / 0.11, 2.0)) * frontierGate * uActiveMix * uKinetic;
+      pos.y += wave * (0.045 + uSolar * 0.038);
+      pos.z += wave * (0.098 + uSolar * 0.075);
+      pos.y += sin(uv.x * 5.2 - uTime * 1.4) * 0.012 * uActiveMix * uKinetic;
     }
 
     gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
@@ -51,11 +146,11 @@ const SPATIAL_LYRIC_VERT = /* glsl */ `
 `;
 
 /**
- * Upgraded MineRadio-inspired Cinema Optical Fragment Shader:
- * - Pure luminous pearlescent glyph core + dynamic warm-to-starlight sung gradient
- * - Prismatic RGB micro-dispersion glint strictly along the live singing frontier & audio beats
- * - Dual silky diagonal sunlight sweeps + fine crystalline diamond shimmer inside strokes
- * - Audio-beat solar radiance lift + luminance floor so lyrics always read as pure suspended light
+ * Complete MineRadio-inspired Cinema + Cyber Glitch Optical Fragment Shader (11-lyrics-shaders.js):
+ * - Smooth karaoke sweep + luminous frontier + prismatic RGB dispersion glint
+ * - Dual silky diagonal sunlight sweeps + fine crystalline shimmer
+ * - Authentic MineRadio horizontal slice Glitch + RGB chromatic split + beat burst when Glitch mode is active
+ * - Beat-reactive solar radiance + optical luminance floor
  */
 const SPATIAL_LYRIC_FRAG = /* glsl */ `
   precision highp float;
@@ -69,18 +164,47 @@ const SPATIAL_LYRIC_FRAG = /* glsl */ `
   uniform float uSolar;
   uniform float uSweep;
   uniform float uShimmer;
+  uniform float uEdgeBoost;
   uniform float uActiveMix;
+  uniform float uGlitch;
+  uniform float uGlitchSlice;
+  uniform float uGlitchChroma;
+  uniform float uGlitchRate;
+  uniform float uGlitchSeed;
   uniform vec3 uBaseColor;
   uniform vec3 uHiColor;
   uniform vec3 uGlowColor;
   uniform vec3 uSolarColor;
   varying vec2 vUv;
 
+  float hash1(float n) { return fract(sin(n) * 43758.5453123); }
+  float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+
   void main() {
     if (uOpacity <= 0.003) discard;
-    float mask = texture2D(uMap, vUv).a;
 
     float activeMix = clamp(uActiveMix, 0.0, 1.0);
+    vec2 sampleUv = vUv;
+    float glitchGate = 0.0;
+    float glitchDir = 1.0;
+    float phaseRnd = 0.5;
+
+    // MineRadio Cyber Glitch horizontal slice displacement & beat burst
+    if (uGlitch > 0.005 && activeMix > 0.05) {
+      float sliceRows = mix(16.0, 38.0, clamp(uGlitchSlice / 1.4, 0.0, 1.0));
+      float row = floor((vUv.y + hash1(uGlitchSeed) * 0.035) * sliceRows);
+      float timeSlot = floor(uTime * mix(6.5, 22.0, clamp(uGlitchRate / 2.2, 0.0, 1.0)) + hash1(uGlitchSeed * 1.37) * 5.0);
+      float rowRnd = hash2(vec2(row + uGlitchSeed, timeSlot));
+      phaseRnd = hash2(vec2(timeSlot + uGlitchSeed * 0.71, row * 3.17));
+      glitchGate = smoothstep(0.68, 0.98, rowRnd + uSolar * 0.28) * step(0.005, uGlitch);
+      glitchDir = hash2(vec2(row * 5.11, timeSlot + uGlitchSeed)) < 0.5 ? -1.0 : 1.0;
+      float micro = hash2(vec2(floor(vUv.x * 19.0) + row, timeSlot * 1.31 + uGlitchSeed));
+      float glitchWave = (phaseRnd * 2.0 - 1.0) * (0.55 + micro * 0.95);
+      float glitchWidth = (0.0022 + rowRnd * rowRnd * 0.0095) * (0.55 + uSolar * 1.65);
+      sampleUv.x += glitchGate * glitchDir * glitchWave * uGlitch * uGlitchSlice * glitchWidth;
+    }
+
+    float mask = texture2D(uMap, sampleUv).a;
     float denom = max(0.001, uTextMax - uTextMin);
     float p = clamp((vUv.x - uTextMin) / denom, 0.0, 1.0);
 
@@ -89,14 +213,17 @@ const SPATIAL_LYRIC_FRAG = /* glsl */ `
     float edge = (1.0 - smoothstep(0.0, uFeather * 3.0, abs(p - uProgress))) * activeMix
                  * step(0.01, uProgress) * step(uProgress, 0.995);
 
-    // Optical prismatic RGB edge dispersion strictly along the live singing frontier & beat crests!
-    float prismAmt = (edge * 0.0022 + uSolar * 0.0011 * filled) * activeMix;
-    float maskR = prismAmt > 0.0001 ? texture2D(uMap, vUv + vec2(prismAmt, 0.0)).a : mask;
-    float maskB = prismAmt > 0.0001 ? texture2D(uMap, vUv - vec2(prismAmt, 0.0)).a : mask;
-    float outMask = max(mask, max(maskR, maskB) * 0.45);
+    // Combine optical frontier dispersion + Cyber Glitch RGB channel split
+    float prismAmt = (edge * 0.0022 + uSolar * 0.0010 * filled) * activeMix;
+    float glitchChromaAmt = glitchGate * (0.0032 + phaseRnd * 0.0052 + uSolar * 0.0040) * uGlitch * uGlitchChroma * activeMix;
+    float totalChroma = prismAmt + glitchChromaAmt;
+
+    float maskR = totalChroma > 0.0001 ? texture2D(uMap, sampleUv + vec2(totalChroma * glitchDir, 0.0)).a : mask;
+    float maskB = totalChroma > 0.0001 ? texture2D(uMap, sampleUv - vec2(totalChroma * glitchDir, 0.0)).a : mask;
+    float outMask = max(mask, max(maskR, maskB) * (0.45 + glitchGate * 0.35));
     if (outMask < 0.01) discard;
 
-    // Dual silky diagonal sunlight beams gliding across active lyrics (MineRadio signature upgraded!)
+    // Dual silky diagonal sunlight beams gliding across active lyrics
     float sweepPhaseA = fract(uTime * 0.29);
     float sweepLineA = (1.0 - smoothstep(0.0, 0.088, abs((vUv.x + vUv.y * 0.42) - (sweepPhaseA * 1.48 - 0.20)))) * activeMix;
     float sweepPhaseB = fract(uTime * 0.17 + 0.5);
@@ -105,34 +232,32 @@ const SPATIAL_LYRIC_FRAG = /* glsl */ `
     // Fine crystalline sparkle shimmer traveling subtly through active strokes
     float fineLine = pow(max(0.0, sin((vUv.x - vUv.y * 0.18 + uTime * 0.88) * 44.0)), 22.0) * uShimmer * activeMix;
 
-    // Luminous ivory-mist unsung -> rich champagne-to-pure-starlight sung gradient
-    vec3 sungGrad = mix(uHiColor, vec3(1.0, 0.992, 0.96), smoothstep(0.15, 0.95, p) * 0.42);
+    // Luminous unsung -> radiant sung gradient
+    vec3 sungGrad = mix(uHiColor, vec3(1.0, 0.992, 0.96), smoothstep(0.15, 0.95, p) * 0.34);
     vec3 color = mix(uBaseColor, sungGrad, filled * 0.94);
 
-    // Prismatic crystal edge glint (warm rose-gold on leading edge, cool ice-cyan trail!)
-    vec3 prismSpark = vec3(maskR * 1.0, mask * 0.92, maskB * 1.08) * (edge * 0.34 + uSolar * 0.12 * filled);
-    color += prismSpark * 0.42;
+    // Prismatic crystal frontier glint + Cyber Glitch neon magenta/cyan RGB split
+    vec3 prismSpark = vec3(maskR * 1.0, mask * 0.92, maskB * 1.08) * (edge * 0.32 + uSolar * 0.10 * filled);
+    color += prismSpark * 0.40;
+    color += vec3(maskR * 1.08, mask * 0.18, maskB * 1.15) * glitchGate * uGlitch * uGlitchChroma * activeMix * (0.28 + uSolar * 0.24);
 
     // Specular sweeps & diamond shimmer
-    color += uGlowColor * edge * 0.30;
-    color += uSolarColor * (sweepLineA + sweepLineB) * uSweep * (0.16 + filled * 0.38);
-    color += uGlowColor * fineLine * (0.12 + filled * 0.26);
+    color += uGlowColor * edge * 0.28 * uEdgeBoost;
+    color += uSolarColor * (sweepLineA + sweepLineB) * uSweep * (0.14 + filled * 0.36);
+    color += uGlowColor * fineLine * (0.10 + filled * 0.24);
 
     // Beat-reactive solar radiance lift
-    color = mix(color, color + uSolarColor * 0.34, uSolar * activeMix * (0.28 + filled * 0.46));
-    color += uSolarColor * edge * uSolar * 0.28;
+    color = mix(color, color + uSolarColor * 0.34, uSolar * activeMix * (0.26 + filled * 0.46));
+    color += uSolarColor * edge * uSolar * 0.26 * uEdgeBoost;
 
     // Optical luminance floor so glyphs always read as pure suspended light
     float lum = dot(color, vec3(0.299, 0.587, 0.114));
-    color += vec3(max(0.0, 0.36 - lum));
+    color += vec3(max(0.0, 0.35 - lum));
 
     gl_FragColor = vec4(color, outMask * uOpacity);
   }
 `;
 
-/**
- * Upgraded MineRadio 3D Flowing Star River (420 twinkling stardust motes in 5 harmonic sinusoidal lanes!)
- */
 const STAR_RIVER_VERT = /* glsl */ `
   precision highp float;
   attribute float seed;
@@ -200,9 +325,6 @@ const STAR_RIVER_FRAG = /* glsl */ `
   }
 `;
 
-/**
- * Dreamy Cinema Bokeh Light-Orbs drifting gently around the floating lyric plane!
- */
 const BOKEH_ORB_VERT = /* glsl */ `
   precision highp float;
   attribute float seed;
@@ -258,7 +380,7 @@ function createSoftDotTexture(): THREE.CanvasTexture {
   const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
   g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
   g.addColorStop(0.26, 'rgba(255, 252, 236, 0.78)');
-  g.addColorStop(0.60, 'rgba(255, 234, 188, 0.20)');
+  g.addColorStop(0.6, 'rgba(255, 234, 188, 0.20)');
   g.addColorStop(1.0, 'rgba(255, 234, 188, 0.0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
@@ -288,9 +410,6 @@ function createBokehOrbTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Anamorphic horizontal lens-flare streak tracking the exact live karaoke frontier!
- */
 function createAnamorphicFlareTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
@@ -299,7 +418,6 @@ function createAnamorphicFlareTexture(): THREE.CanvasTexture {
   const cx = 256;
   const cy = 64;
 
-  // Ultra-fine razor horizontal streak
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(3.6, 0.34);
@@ -312,7 +430,6 @@ function createAnamorphicFlareTexture(): THREE.CanvasTexture {
   ctx.fillRect(-100, -100, 200, 200);
   ctx.restore();
 
-  // Warm central star glint
   const g2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, 46);
   g2.addColorStop(0.0, 'rgba(255, 255, 245, 0.85)');
   g2.addColorStop(0.35, 'rgba(255, 232, 168, 0.28)');
@@ -327,9 +444,6 @@ function createAnamorphicFlareTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Exact MineRadio multi-ellipse warm sun-bloom flare behind active lyric line (11-lyrics-shaders.js).
- */
 function createSunBloomTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 1024;
@@ -391,9 +505,7 @@ function createSunBloomTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-const FONT_FAMILY =
-  '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Plus Jakarta Sans", "Microsoft YaHei", system-ui, sans-serif';
-const MAX_BUNDLE_CACHE = 32;
+const MAX_BUNDLE_CACHE = 40;
 
 function applyLetterSpacing(ctx: CanvasRenderingContext2D, px: number): void {
   const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
@@ -426,14 +538,19 @@ function featherCanvasEdges(ctx: CanvasRenderingContext2D, W: number, H: number)
 function buildMineRadioRowBundle(
   text: string,
   trans: string,
-  blurTier: 0 | 1 | 2
+  blurPx: number,
+  isActive: boolean,
+  fontStack: string,
+  fontWeight: number,
+  letterSpacing: number,
+  transScale: number,
+  transOpacity: number
 ): LyricRowBundle {
   const W = 2048;
   const H = 360;
   const cleanText = text.trim();
-  const cleanTrans = blurTier === 0 ? (trans || '').trim() : '';
+  const cleanTrans = (trans || '').trim();
   const hasTrans = cleanTrans.length > 0;
-  const isActive = blurTier === 0;
 
   const coreCanvas = document.createElement('canvas');
   coreCanvas.width = W;
@@ -441,51 +558,49 @@ function buildMineRadioRowBundle(
   const ctx = coreCanvas.getContext('2d')!;
   ctx.clearRect(0, 0, W, H);
 
-  const weight = isActive ? 600 : 500;
-  // Grand theater-scale typography (up from 98px -> 114px!)
+  const weight = isActive ? fontWeight : Math.max(400, fontWeight - 100);
   let px = hasTrans ? 100 : 114;
   const maxWidth = W - 180;
-  const spacing = isActive ? 3.8 : 2.5;
+  const spacing = isActive ? letterSpacing : Math.max(0, letterSpacing * 0.7);
   applyLetterSpacing(ctx, spacing);
-  ctx.font = `${weight} ${px}px ${FONT_FAMILY}`;
-  while (px > 48 && ctx.measureText(cleanText).width > maxWidth) {
+  ctx.font = `${weight} ${px}px ${fontStack}`;
+  while (px > 46 && ctx.measureText(cleanText).width > maxWidth) {
     px -= 3;
-    ctx.font = `${weight} ${px}px ${FONT_FAMILY}`;
+    ctx.font = `${weight} ${px}px ${fontStack}`;
   }
 
   const measuredW = Math.min(maxWidth, ctx.measureText(cleanText).width);
   const textMin = Math.max(0.04, (W - measuredW) / 2 / W);
   const textMax = Math.min(0.96, (W + measuredW) / 2 / W);
 
-  let tpx = 46;
+  let tpx = Math.round(62 * Math.max(0.5, Math.min(1.0, transScale)));
   if (hasTrans) {
-    applyLetterSpacing(ctx, 2.0);
-    ctx.font = `400 ${tpx}px ${FONT_FAMILY}`;
-    while (tpx > 28 && ctx.measureText(cleanTrans).width > maxWidth) {
+    applyLetterSpacing(ctx, Math.max(0, spacing * 0.55));
+    ctx.font = `400 ${tpx}px ${fontStack}`;
+    while (tpx > 24 && ctx.measureText(cleanTrans).width > maxWidth) {
       tpx -= 2;
-      ctx.font = `400 ${tpx}px ${FONT_FAMILY}`;
+      ctx.font = `400 ${tpx}px ${fontStack}`;
     }
   }
 
-  const mainY = hasTrans ? 134 : 180;
+  const mainY = hasTrans ? 132 : 180;
   const transY = 252;
 
-  // 1. Core Glyph Texture with TRUE Optical Depth-of-Field Gaussian Blur on context lines
+  // 1. Core Glyph Texture with configurable Optical DOF Gaussian Blur on context lines
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  if (blurTier === 1) ctx.filter = 'blur(2.6px)';
-  else if (blurTier === 2) ctx.filter = 'blur(5.6px)';
+  if (blurPx > 0.2) ctx.filter = `blur(${blurPx.toFixed(1)}px)`;
 
   applyLetterSpacing(ctx, spacing);
-  ctx.font = `${weight} ${px}px ${FONT_FAMILY}`;
+  ctx.font = `${weight} ${px}px ${fontStack}`;
   ctx.fillStyle = '#ffffff';
   ctx.fillText(cleanText, W / 2, mainY, maxWidth);
 
   if (hasTrans) {
-    applyLetterSpacing(ctx, 2.0);
-    ctx.font = `400 ${tpx}px ${FONT_FAMILY}`;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+    applyLetterSpacing(ctx, Math.max(0, spacing * 0.55));
+    ctx.font = `400 ${tpx}px ${fontStack}`;
+    ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.25, Math.min(1, transOpacity)).toFixed(2)})`;
     ctx.fillText(cleanTrans, W / 2, transY, maxWidth);
   }
   ctx.restore();
@@ -517,20 +632,20 @@ function buildMineRadioRowBundle(
     sctx.lineWidth = strokeW;
     sctx.lineJoin = 'round';
     applyLetterSpacing(sctx, spacing * 0.5);
-    sctx.font = `${weight} ${px * 0.5}px ${FONT_FAMILY}`;
+    sctx.font = `${weight} ${px * 0.5}px ${fontStack}`;
     sctx.strokeText(cleanText, SW / 2, mainY * 0.5, maxWidth * 0.5);
     sctx.fillText(cleanText, SW / 2, mainY * 0.5, maxWidth * 0.5);
     if (hasTrans) {
-      applyLetterSpacing(sctx, 1.0);
-      sctx.font = `400 ${tpx * 0.5}px ${FONT_FAMILY}`;
+      applyLetterSpacing(sctx, Math.max(0, spacing * 0.28));
+      sctx.font = `400 ${tpx * 0.5}px ${fontStack}`;
       sctx.lineWidth = strokeW * 0.55;
       sctx.strokeText(cleanTrans, SW / 2, transY * 0.5, maxWidth * 0.5);
       sctx.fillText(cleanTrans, SW / 2, transY * 0.5, maxWidth * 0.5);
     }
     sctx.restore();
   };
-  drawShadowPass(isActive ? 11 : 14, isActive ? 15 : 9, isActive ? 0.80 : 0.45);
-  drawShadowPass(isActive ? 25 : 26, isActive ? 26 : 16, isActive ? 0.50 : 0.25);
+  drawShadowPass(isActive ? 11 : 14, isActive ? 15 : 9, isActive ? 0.8 : 0.45);
+  drawShadowPass(isActive ? 25 : 26, isActive ? 26 : 16, isActive ? 0.5 : 0.25);
   featherCanvasEdges(sctx, SW, SH);
 
   const shadowTexture = new THREE.CanvasTexture(sc);
@@ -554,7 +669,7 @@ function buildMineRadioRowBundle(
 
     const drawGlowText = (dx: number, dy: number, strokeW: number) => {
       applyLetterSpacing(gctx, spacing * 0.5);
-      gctx.font = `${weight} ${px * 0.5}px ${FONT_FAMILY}`;
+      gctx.font = `${weight} ${px * 0.5}px ${fontStack}`;
       if (strokeW > 0) {
         gctx.lineWidth = strokeW;
         gctx.strokeText(cleanText, GW / 2 + dx, mainY * 0.5 + dy, maxWidth * 0.5);
@@ -563,8 +678,8 @@ function buildMineRadioRowBundle(
       if (hasTrans) {
         const prevA = gctx.globalAlpha;
         gctx.globalAlpha = prevA * 0.36;
-        applyLetterSpacing(gctx, 1.0);
-        gctx.font = `400 ${tpx * 0.5}px ${FONT_FAMILY}`;
+        applyLetterSpacing(gctx, Math.max(0, spacing * 0.28));
+        gctx.font = `400 ${tpx * 0.5}px ${fontStack}`;
         if (strokeW > 0) {
           gctx.lineWidth = Math.max(1.5, strokeW * 0.45);
           gctx.strokeText(cleanTrans, GW / 2 + dx, transY * 0.5 + dy, maxWidth * 0.5);
@@ -574,9 +689,9 @@ function buildMineRadioRowBundle(
       }
     };
 
-    const drawGlowPass = (blurPx: number, alpha: number, strokeW: number) => {
+    const drawGlowPass = (bPx: number, alpha: number, strokeW: number) => {
       gctx.save();
-      gctx.filter = `blur(${blurPx}px)`;
+      gctx.filter = `blur(${bPx}px)`;
       gctx.globalAlpha = alpha;
       gctx.fillStyle = '#ffffff';
       gctx.strokeStyle = '#ffffff';
@@ -588,7 +703,7 @@ function buildMineRadioRowBundle(
     drawGlowPass(5, 0.42, Math.max(4, px * 0.044));
     drawGlowPass(14, 0.28, Math.max(8, px * 0.075));
     drawGlowPass(30, 0.17, Math.max(13, px * 0.11));
-    drawGlowPass(48, 0.10, Math.max(18, px * 0.15));
+    drawGlowPass(48, 0.1, Math.max(18, px * 0.15));
 
     gctx.save();
     gctx.globalCompositeOperation = 'lighter';
@@ -613,6 +728,19 @@ function buildMineRadioRowBundle(
   return { coreTexture, glowTexture, shadowTexture, textMin, textMax, hasTrans };
 }
 
+function getAllowedOffsets(mode: SpatialDisplayMode, customCount: number): number[] {
+  if (mode === 'off') return [];
+  if (mode === 'single') return [0];
+  if (mode === 'dual') return [0, 1];
+  if (mode === 'triple') return [-1, 0, 1];
+  if (mode === 'cinema') return [-2, -1, 0, 1, 2];
+  const n = Math.max(1, Math.min(7, Math.round(customCount)));
+  const activeSlot = Math.floor(n / 2);
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) out.push(i - activeSlot);
+  return out;
+}
+
 interface RowSlot {
   group: THREE.Group;
   coreMesh: THREE.Mesh;
@@ -621,7 +749,7 @@ interface RowSlot {
   shadowMat: THREE.MeshBasicMaterial;
   glowMesh: THREE.Mesh | null;
   glowMat: THREE.MeshBasicMaterial | null;
-  offset: number; // -2, -1, 0, +1, +2
+  offset: number; // -3..+3
   currentKey: string;
   targetY: number;
   targetZ: number;
@@ -638,20 +766,13 @@ const _up = new THREE.Vector3(0, 1, 0);
 const ROW_WORLD_W = 8.2;
 const ROW_WORLD_H = 1.44;
 
-/**
- * Cinema-Scale MineRadio 5-Layer Optical 3D Spatial Floating Lyrics Engine:
- * 1. Feathered dark-obsidian readability silhouette (zero box, crisp even over bright covers)
- * 2. Sculpted 4-tier Gaussian + 8-angle radial optical halation glow (AdditiveBlending)
- * 3. Curved IMAX-arc + live kinetic frontier-lift + prismatic RGB glint GLSL core shader (with true DOF bokeh on context lines)
- * 4. Anamorphic horizontal lens-flare streak gliding word-by-word with the singing frontier!
- * 5. 420-particle 5-lane Flowing 3D Star River + 36 dreamy cinema bokeh light-orbs + warm sun bloom!
- */
 export class SpatialFloatingLyrics3D {
   public readonly root = new THREE.Group();
 
   private lyrics: LyricLine[] = [];
-  private density: SpatialLyricDensity = 'triple';
-  private showTranslation = true;
+  private config: LyricsStudioConfig = { ...DEFAULT_LYRICS_STUDIO_CONFIG };
+  private hasCustomFont = false;
+  private timingOffsetSec = 0;
   private bundleCache = new Map<string, LyricRowBundle>();
   private emptyTex: THREE.DataTexture;
 
@@ -670,6 +791,12 @@ export class SpatialFloatingLyrics3D {
   private bokehMat: THREE.ShaderMaterial;
   private bokehTex: THREE.CanvasTexture;
 
+  private coverPalette: AlbumPalette = {
+    primary: '#3b4a64',
+    secondary: '#1d2432',
+    accent: '#e09f3e',
+    textOnPrimary: '#f6f2eb',
+  };
   private targetBaseColor = new THREE.Color('#dfe9f5');
   private targetHiColor = new THREE.Color('#fff5db');
   private targetGlowColor = new THREE.Color('#f6cb78');
@@ -693,7 +820,7 @@ export class SpatialFloatingLyrics3D {
     this.emptyTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
     this.emptyTex.needsUpdate = true;
 
-    // 1. MineRadio Multi-Ellipse Warm Sun-Bloom Halo behind active floating line
+    // 1. Warm Sun-Bloom Halo behind active floating line
     this.bloomMat = new THREE.MeshBasicMaterial({
       map: createSunBloomTexture(),
       color: new THREE.Color('#f6cb78'),
@@ -704,11 +831,11 @@ export class SpatialFloatingLyrics3D {
       depthTest: false,
     });
     this.bloomMesh = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 2.9), this.bloomMat);
-    this.bloomMesh.position.set(0, 0.04, -0.10);
+    this.bloomMesh.position.set(0, 0.04, -0.1);
     this.bloomMesh.renderOrder = 18;
     this.root.add(this.bloomMesh);
 
-    // 2. Anamorphic Horizontal Lens-Flare Streak Tracking the Exact Live Singing Frontier!
+    // 2. Anamorphic Horizontal Lens-Flare Streak Tracking Live Singing Frontier
     this.frontierFlareMat = new THREE.MeshBasicMaterial({
       map: createAnamorphicFlareTexture(),
       color: new THREE.Color('#ffe8b6'),
@@ -723,7 +850,7 @@ export class SpatialFloatingLyrics3D {
     this.frontierFlareMesh.renderOrder = 25;
     this.root.add(this.frontierFlareMesh);
 
-    // 3. Upgraded 420-Particle 5-Lane MineRadio 3D Flowing Star River
+    // 3. 420-Particle 5-Lane MineRadio 3D Flowing Star River
     const riverCount = 420;
     const riverGeo = new THREE.BufferGeometry();
     const dummyPos = new Float32Array(riverCount * 3);
@@ -767,7 +894,7 @@ export class SpatialFloatingLyrics3D {
     this.starRiverPoints.position.set(0, 0.04, 0.14);
     this.root.add(this.starRiverPoints);
 
-    // 4. Dreamy Floating Cinema Bokeh Light-Orbs (36 large soft atmospheric orbs!)
+    // 4. Dreamy Floating Cinema Bokeh Light-Orbs
     const bokehCount = 36;
     const bokehGeo = new THREE.BufferGeometry();
     const bokehPos = new Float32Array(bokehCount * 3);
@@ -801,9 +928,9 @@ export class SpatialFloatingLyrics3D {
     this.bokehPoints.renderOrder = 17;
     this.root.add(this.bokehPoints);
 
-    // 5. 5 Reusable Curved Subdivided Multi-Layer Optical Lyric Rows (-2, -1, 0, +1, +2)
-    const offsets = [-2, -1, 0, 1, 2];
-    const rowGeo = new THREE.PlaneGeometry(ROW_WORLD_W, ROW_WORLD_H, 48, 4);
+    // 5. 7 Reusable Curved Subdivided Multi-Layer Optical Lyric Rows (-3..+3)
+    const offsets = [-3, -2, -1, 0, 1, 2, 3];
+    const activeGeo = new THREE.PlaneGeometry(ROW_WORLD_W, ROW_WORLD_H, 48, 4);
     const flatGeo = new THREE.PlaneGeometry(ROW_WORLD_W, ROW_WORLD_H, 16, 2);
 
     for (const offset of offsets) {
@@ -811,7 +938,6 @@ export class SpatialFloatingLyrics3D {
       const group = new THREE.Group();
       group.visible = false;
 
-      // Layer A: Feathered Dark-Obsidian Readability Silhouette
       const shadowMat = new THREE.MeshBasicMaterial({
         map: this.emptyTex,
         transparent: true,
@@ -824,7 +950,6 @@ export class SpatialFloatingLyrics3D {
       shadowMesh.renderOrder = isActive ? 20 : 19;
       group.add(shadowMesh);
 
-      // Layer B (Active Only): Sculpted 4-Tier Optical Halation Glow Layer
       let glowMat: THREE.MeshBasicMaterial | null = null;
       let glowMesh: THREE.Mesh | null = null;
       if (isActive) {
@@ -843,7 +968,6 @@ export class SpatialFloatingLyrics3D {
         group.add(glowMesh);
       }
 
-      // Layer C: Curved IMAX-arc + Kinetic Frontier-Lift + Prismatic Glint GLSL Core Layer
       const coreMat = new THREE.ShaderMaterial({
         uniforms: {
           uMap: { value: this.emptyTex },
@@ -854,9 +978,17 @@ export class SpatialFloatingLyrics3D {
           uOpacity: { value: 0 },
           uFeather: { value: 0.052 },
           uSolar: { value: 0 },
-          uSweep: { value: isActive ? 1.0 : 0.0 },
-          uShimmer: { value: isActive ? 0.92 : 0.0 },
+          uSweep: { value: isActive ? 0.72 : 0.0 },
+          uShimmer: { value: isActive ? 0.55 : 0.0 },
+          uEdgeBoost: { value: 1.0 },
           uActiveMix: { value: isActive ? 1 : 0 },
+          uCurve: { value: 1.0 },
+          uKinetic: { value: isActive ? 1.0 : 0.0 },
+          uGlitch: { value: 0.0 },
+          uGlitchSlice: { value: 0.8 },
+          uGlitchChroma: { value: 0.95 },
+          uGlitchRate: { value: 1.0 },
+          uGlitchSeed: { value: 137.42 + offset * 17.3 },
           uBaseColor: { value: this.liveBaseColor.clone() },
           uHiColor: { value: this.liveHiColor.clone() },
           uGlowColor: { value: this.liveGlowColor.clone() },
@@ -869,7 +1001,7 @@ export class SpatialFloatingLyrics3D {
         depthTest: false,
       });
 
-      const coreMesh = new THREE.Mesh(isActive ? rowGeo : flatGeo, coreMat);
+      const coreMesh = new THREE.Mesh(isActive ? activeGeo : flatGeo, coreMat);
       coreMesh.renderOrder = isActive ? 23 : 22;
       group.add(coreMesh);
 
@@ -886,12 +1018,40 @@ export class SpatialFloatingLyrics3D {
         offset,
         currentKey: '',
         targetY: -offset * 0.84,
-        targetZ: isActive ? 0.20 : -Math.abs(offset) * 0.26,
-        targetScale: isActive ? 1.10 : 0.78,
+        targetZ: isActive ? 0.2 : -Math.abs(offset) * 0.24,
+        targetScale: isActive ? 1.1 : 0.78,
         targetOpacity: 0,
         liveOpacity: 0,
       });
     }
+
+    this.recomputeTargetColors();
+  }
+
+  public setConfig(next: LyricsStudioConfig, hasCustomFont = this.hasCustomFont): void {
+    const prev = this.config;
+    const typoChanged =
+      prev.fontKey !== next.fontKey ||
+      prev.customFontName !== next.customFontName ||
+      this.hasCustomFont !== hasCustomFont ||
+      prev.fontWeight !== next.fontWeight ||
+      Math.abs(prev.letterSpacing - next.letterSpacing) > 0.05 ||
+      Math.abs(prev.contextBlur - next.contextBlur) > 0.05 ||
+      prev.translationMode !== next.translationMode ||
+      Math.abs(prev.translationScale - next.translationScale) > 0.02 ||
+      Math.abs(prev.translationOpacity - next.translationOpacity) > 0.02;
+
+    this.config = { ...next };
+    this.hasCustomFont = hasCustomFont;
+    this.recomputeTargetColors();
+
+    if (typoChanged) {
+      this.flushBundleCache();
+    }
+  }
+
+  public setTimingOffset(offsetSec: number): void {
+    this.timingOffsetSec = Math.max(-5, Math.min(5, offsetSec));
   }
 
   public setLyrics(lines: LyricLine[]): void {
@@ -900,23 +1060,68 @@ export class SpatialFloatingLyrics3D {
     this.clearUnusedRowTextures();
   }
 
-  public setDensity(density: SpatialLyricDensity): void {
-    this.density = density;
+  public setDensity(density: SpatialDisplayMode): void {
+    this.config = { ...this.config, displayMode: density };
   }
 
   public setShowTranslation(show: boolean): void {
-    if (this.showTranslation === show) return;
-    this.showTranslation = show;
+    const nextMode = show ? 'current' : 'off';
+    if (this.config.translationMode === nextMode) return;
+    this.config = { ...this.config, translationMode: nextMode };
     for (const row of this.rows) row.currentKey = '';
   }
 
   public setPalette(palette: AlbumPalette): void {
-    const accent = new THREE.Color(palette.accent || '#e09f3e');
-    const primary = new THREE.Color(palette.primary || '#3b4a64');
-    this.targetBaseColor.copy(primary).lerp(new THREE.Color('#e2eef8'), 0.78);
-    this.targetHiColor.copy(accent).lerp(new THREE.Color('#fff9eb'), 0.68);
-    this.targetGlowColor.copy(accent).lerp(new THREE.Color('#ffdca2'), 0.44);
-    this.targetSolarColor.copy(accent).lerp(new THREE.Color('#fff1c4'), 0.56);
+    this.coverPalette = palette;
+    this.recomputeTargetColors();
+  }
+
+  public getResolvedColorsHex(): { primary: string; highlight: string; glow: string } {
+    return {
+      primary: `#${this.targetBaseColor.getHexString()}`,
+      highlight: `#${this.targetHiColor.getHexString()}`,
+      glow: `#${this.targetGlowColor.getHexString()}`,
+    };
+  }
+
+  private recomputeTargetColors(): void {
+    const accent = new THREE.Color(this.coverPalette.accent || '#e09f3e');
+    const primary = new THREE.Color(this.coverPalette.primary || '#3b4a64');
+
+    if (this.config.colorMode === 'custom') {
+      this.targetBaseColor.set(this.config.customColor || '#e8f1fb');
+    } else {
+      this.targetBaseColor.copy(primary).lerp(new THREE.Color('#e2eef8'), 0.78);
+    }
+
+    if (this.config.highlightMode === 'custom') {
+      this.targetHiColor.set(this.config.customHighlightColor || '#fff1c2');
+    } else if (this.config.colorMode === 'custom') {
+      this.targetHiColor.copy(this.targetBaseColor).lerp(new THREE.Color('#fff9eb'), 0.52);
+    } else {
+      this.targetHiColor.copy(accent).lerp(new THREE.Color('#fff9eb'), 0.68);
+    }
+
+    if (!this.config.glowLinked) {
+      this.targetGlowColor.set(this.config.customGlowColor || '#f4b95a');
+      this.targetSolarColor.copy(this.targetGlowColor).lerp(new THREE.Color('#fff6dc'), 0.36);
+    } else if (this.config.highlightMode === 'custom') {
+      this.targetGlowColor.copy(this.targetHiColor);
+      this.targetSolarColor.copy(this.targetHiColor).lerp(new THREE.Color('#ffffff'), 0.25);
+    } else {
+      this.targetGlowColor.copy(accent).lerp(new THREE.Color('#ffdca2'), 0.44);
+      this.targetSolarColor.copy(accent).lerp(new THREE.Color('#fff1c4'), 0.56);
+    }
+  }
+
+  private flushBundleCache(): void {
+    for (const b of this.bundleCache.values()) {
+      b.coreTexture.dispose();
+      b.glowTexture?.dispose();
+      b.shadowTexture.dispose();
+    }
+    this.bundleCache.clear();
+    for (const row of this.rows) row.currentKey = '';
   }
 
   private clearUnusedRowTextures(): void {
@@ -929,16 +1134,54 @@ export class SpatialFloatingLyrics3D {
     }
   }
 
-  private getOrBuildBundle(text: string, trans: string, blurTier: 0 | 1 | 2): LyricRowBundle {
-    const effTrans = blurTier === 0 && this.showTranslation ? trans : '';
-    const key = `${blurTier}||${text}||${effTrans}`;
+  private shouldShowTransForOffset(offset: number): boolean {
+    const mode = this.config.translationMode;
+    if (mode === 'off') return false;
+    if (mode === 'current') return offset === 0;
+    if (mode === 'dual') return offset === 0 || offset === 1;
+    return true; // 'multi'
+  }
+
+  private getOrBuildBundle(text: string, trans: string, offset: number): LyricRowBundle {
+    const absOff = Math.abs(offset);
+    const isActive = offset === 0;
+    const rawBlur = absOff === 0 ? 0 : absOff === 1 ? 2.5 : absOff === 2 ? 5.2 : 7.0;
+    const blurPx = Math.round(rawBlur * Math.max(0, Math.min(1.5, this.config.contextBlur)) * 10) / 10;
+    const effTrans = this.shouldShowTransForOffset(offset) ? trans : '';
+    const fontStack = resolveLyricFontStack(this.config.fontKey, this.hasCustomFont);
+
+    const key = [
+      isActive ? 1 : 0,
+      blurPx,
+      this.config.fontKey,
+      this.hasCustomFont ? this.config.customFontName : '',
+      this.config.fontWeight,
+      this.config.letterSpacing.toFixed(1),
+      this.config.translationScale.toFixed(2),
+      this.config.translationOpacity.toFixed(2),
+      text,
+      effTrans,
+    ].join('|');
+
     const cached = this.bundleCache.get(key);
     if (cached) {
       this.bundleCache.delete(key);
       this.bundleCache.set(key, cached);
       return cached;
     }
-    const bundle = buildMineRadioRowBundle(text, effTrans, blurTier);
+
+    const bundle = buildMineRadioRowBundle(
+      text,
+      effTrans,
+      blurPx,
+      isActive,
+      fontStack,
+      this.config.fontWeight,
+      this.config.letterSpacing,
+      this.config.translationScale,
+      this.config.translationOpacity
+    );
+
     if (this.bundleCache.size >= MAX_BUNDLE_CACHE) {
       const oldest = this.bundleCache.keys().next().value;
       if (oldest) {
@@ -967,9 +1210,11 @@ export class SpatialFloatingLyrics3D {
   ): void {
     this.elapsed += dt;
     const e = Math.max(0, Math.min(1, audioEnergy));
+    const cfg = this.config;
+    const profile = resolveMotionProfile(cfg);
 
-    // Smooth cover-palette luminous color interpolation
-    const ck = 1 - Math.exp(-4.2 * dt);
+    // Smooth color interpolation
+    const ck = 1 - Math.exp(-5.0 * dt);
     this.liveBaseColor.lerp(this.targetBaseColor, ck);
     this.liveHiColor.lerp(this.targetHiColor, ck);
     this.liveGlowColor.lerp(this.targetGlowColor, ck);
@@ -982,48 +1227,47 @@ export class SpatialFloatingLyrics3D {
     (this.bokehMat.uniforms.uColorA.value as THREE.Color).copy(this.liveGlowColor);
     (this.bokehMat.uniforms.uColorB.value as THREE.Color).copy(this.liveBaseColor);
 
+    const activePlaybackGate = isPlaying || (cfg.pauseHold && Boolean(fallbackTitle));
     const visibleNow =
-      isPlaying &&
-      this.density !== 'off' &&
+      activePlaybackGate &&
+      cfg.displayMode !== 'off' &&
       !inspectorActive &&
       (this.lyrics.length > 0 || (stageBlend > 0.15 && Boolean(fallbackTitle)));
 
     const targetFade = visibleNow ? 1.0 : 0.0;
     this.masterFade += (targetFade - this.masterFade) * (1 - Math.exp(-8.5 * dt));
 
-    // Positioned grandly & cleanly RIGHT IN FRONT OF the giant 3.38x centered spinning vinyl cover!
+    // User-tunable 3D spatial position + scale!
     const stageEase = stageBlend * stageBlend * (3 - 2 * stageBlend);
-    const baseY = THREE.MathUtils.lerp(4.62, 5.42, stageEase);
-    const baseZ = THREE.MathUtils.lerp(-0.18, -0.15, stageEase);
-    const masterScale = THREE.MathUtils.lerp(0.66, 1.08, stageEase);
+    const baseY = THREE.MathUtils.lerp(4.62, 5.42, stageEase) + cfg.offsetY;
+    const baseZ = THREE.MathUtils.lerp(-0.18, -0.15, stageEase) + cfg.offsetZ;
+    const masterScale = THREE.MathUtils.lerp(0.66, 1.08, stageEase) * cfg.scale;
 
-    this.root.position.y = baseY + Math.sin(this.elapsed * 0.90) * 0.032;
+    this.root.position.y = baseY + Math.sin(this.elapsed * 0.9) * 0.032 * profile.floatAmp;
     this.root.position.z = baseZ;
     this.root.scale.setScalar(masterScale);
 
-    // Gentle camera-facing orientation preserving deep 3D parallax over the spinning vinyl
+    // Gentle camera-facing orientation preserving deep 3D parallax
     _camDir.copy(camera.position).sub(this.root.position);
     _camDir.y *= 0.28;
     if (_camDir.lengthSq() > 0.001) {
-      _lookMat.lookAt(
-        this.root.position.clone().add(_camDir),
-        this.root.position,
-        _up
-      );
+      _lookMat.lookAt(this.root.position.clone().add(_camDir), this.root.position, _up);
       _targetQuat.setFromRotationMatrix(_lookMat);
       this.root.quaternion.slerp(_targetQuat, 1 - Math.exp(-6.0 * dt));
     }
 
-    // Update Star River & Dreamy Cinema Bokeh Orbs
+    // Update Star River & Cinema Bokeh Orbs
     this.starRiverMat.uniforms.uTime.value = this.elapsed;
     this.starRiverMat.uniforms.uBass.value = e;
-    this.starRiverMat.uniforms.uOpacity.value = this.masterFade * (0.42 + 0.58 * stageEase);
-    this.starRiverPoints.visible = this.starRiverMat.uniforms.uOpacity.value > 0.01;
+    const riverAlpha = cfg.starRiverEnabled ? this.masterFade * (0.42 + 0.58 * stageEase) : 0;
+    this.starRiverMat.uniforms.uOpacity.value = riverAlpha;
+    this.starRiverPoints.visible = riverAlpha > 0.01;
 
     this.bokehMat.uniforms.uTime.value = this.elapsed;
     this.bokehMat.uniforms.uBass.value = e;
-    this.bokehMat.uniforms.uOpacity.value = this.masterFade * stageEase * 0.95;
-    this.bokehPoints.visible = this.bokehMat.uniforms.uOpacity.value > 0.01;
+    const bokehAlpha = cfg.bokehOrbsEnabled ? this.masterFade * stageEase * 0.95 : 0;
+    this.bokehMat.uniforms.uOpacity.value = bokehAlpha;
+    this.bokehPoints.visible = bokehAlpha > 0.01;
 
     if (this.masterFade <= 0.005 && !visibleNow) {
       this.bloomMat.opacity = 0;
@@ -1038,39 +1282,34 @@ export class SpatialFloatingLyrics3D {
 
     this.root.visible = true;
 
+    const effectiveTime = Math.max(0, currentTime + this.timingOffsetSec);
     const hasSynced = this.lyrics.length > 0;
-    const activeIdx = hasSynced ? findActiveLyricIndex(this.lyrics, currentTime) : 0;
+    const activeIdx = hasSynced ? findActiveLyricIndex(this.lyrics, effectiveTime) : 0;
     const effectiveIdx = activeIdx >= 0 ? activeIdx : 0;
 
     if (effectiveIdx !== this.lastActiveIdx) {
       this.lastActiveIdx = effectiveIdx;
       this.transitionPulse = 1.0;
     }
-    this.transitionPulse *= Math.exp(-6.8 * dt);
+    this.transitionPulse *= Math.exp(-Math.max(3.5, profile.slideSpeed * 0.78) * dt);
 
-    // Smooth left-to-right progress within active line
     let progressInLine = 1.0;
     if (hasSynced && this.lyrics[effectiveIdx]) {
       const curr = this.lyrics[effectiveIdx];
       const next = this.lyrics[effectiveIdx + 1];
       const start = curr.time;
       const end = next ? next.time : Math.max(duration, start + 4.5);
-      progressInLine = Math.max(0, Math.min(1, (currentTime - start) / Math.max(0.35, end - start)));
+      progressInLine = Math.max(0, Math.min(1, (effectiveTime - start) / Math.max(0.35, end - start)));
     }
 
-    const allowedOffsets =
-      this.density === 'single'
-        ? [0]
-        : this.density === 'triple'
-          ? [-1, 0, 1]
-          : [-2, -1, 0, 1, 2];
-
-    const rowStep = 0.84;
+    const allowedOffsets = getAllowedOffsets(cfg.displayMode, cfg.customLineCount);
+    const rowStep = 0.84 * Math.max(0.65, Math.min(1.6, cfg.contextSpread));
+    const beatEnergy = cfg.glowBeatReactive ? e : 0;
 
     for (const row of this.rows) {
       const inMode = visibleNow && allowedOffsets.includes(row.offset);
       const absOff = Math.abs(row.offset);
-      const blurTier: 0 | 1 | 2 = absOff === 0 ? 0 : absOff === 1 ? 1 : 2;
+      const isActive = row.offset === 0;
 
       let lineText = '';
       let lineTrans = '';
@@ -1081,23 +1320,24 @@ export class SpatialFloatingLyrics3D {
           const item = lineIdx >= 0 && lineIdx < this.lyrics.length ? this.lyrics[lineIdx] : null;
           if (item) {
             lineText = item.text;
-            lineTrans = row.offset === 0 ? item.trans || '' : '';
+            lineTrans = item.trans || '';
           }
-        } else if (row.offset === 0 && fallbackTitle) {
+        } else if (isActive && fallbackTitle) {
           lineText = fallbackTitle;
           lineTrans = fallbackArtist || '';
         }
       }
 
       if (lineText) {
-        const key = `${blurTier}||${lineText}||${this.showTranslation && blurTier === 0 ? lineTrans : ''}`;
+        const effTrans = this.shouldShowTransForOffset(row.offset) ? lineTrans : '';
+        const key = `${row.offset}||${lineText}||${effTrans}||${cfg.fontKey}||${cfg.fontWeight}||${cfg.letterSpacing.toFixed(1)}||${cfg.contextBlur.toFixed(2)}||${cfg.translationScale.toFixed(2)}||${cfg.translationOpacity.toFixed(2)}`;
         if (row.currentKey !== key) {
           row.currentKey = key;
-          const bundle = this.getOrBuildBundle(lineText, lineTrans, blurTier);
+          const bundle = this.getOrBuildBundle(lineText, lineTrans, row.offset);
           row.coreMat.uniforms.uMap.value = bundle.coreTexture;
           row.coreMat.uniforms.uTextMin.value = bundle.textMin;
           row.coreMat.uniforms.uTextMax.value = bundle.textMax;
-          if (row.offset === 0) {
+          if (isActive) {
             this.activeTextMin = bundle.textMin;
             this.activeTextMax = bundle.textMax;
           }
@@ -1108,83 +1348,111 @@ export class SpatialFloatingLyrics3D {
             row.glowMat.needsUpdate = true;
           }
         }
-        row.targetOpacity =
-          row.offset === 0
-            ? 1.0 * this.masterFade
-            : absOff === 1
-              ? 0.44 * this.masterFade
-              : 0.21 * this.masterFade;
-        row.targetY = -row.offset * rowStep + (row.offset === 0 ? 0.04 : 0) - this.transitionPulse * 0.20;
-        row.targetZ = row.offset === 0 ? 0.20 : -Math.pow(absOff, 1.1) * 0.26;
-        row.targetScale = row.offset === 0 ? 1.10 + e * 0.03 : absOff === 1 ? 0.78 : 0.64;
+        const ctxAlpha = Math.max(0.12, Math.min(0.88, cfg.contextOpacity));
+        row.targetOpacity = isActive
+          ? 1.0 * this.masterFade
+          : absOff === 1
+            ? ctxAlpha * this.masterFade
+            : absOff === 2
+              ? ctxAlpha * 0.48 * this.masterFade
+              : ctxAlpha * 0.24 * this.masterFade;
+
+        row.targetY = -row.offset * rowStep + (isActive ? 0.04 : 0) - this.transitionPulse * 0.2;
+        row.targetZ = isActive ? 0.2 : -Math.pow(absOff, 1.1) * 0.25;
+        row.targetScale = isActive
+          ? 1.1 + beatEnergy * 0.032
+          : absOff === 1
+            ? 0.78
+            : absOff === 2
+              ? 0.65
+              : 0.56;
       } else {
         row.targetOpacity = 0;
       }
 
-      const rk = 1 - Math.exp(-9.0 * dt);
+      const rk = 1 - Math.exp(-profile.slideSpeed * dt);
       row.liveOpacity += (row.targetOpacity - row.liveOpacity) * rk;
 
-      const driftX = Math.sin(this.elapsed * 0.62 + row.offset * 1.3) * 0.025;
-      const driftY = Math.cos(this.elapsed * 0.95 + row.offset * 0.9) * 0.018;
+      // Subtle organic float + Glitch horizontal jitter when Cyber Glitch mode is active
+      const glitchJitterX =
+        isActive && profile.glitch > 0.05 && Math.sin(this.elapsed * 37.0 * profile.glitchRate) > 0.82
+          ? (Math.sin(this.elapsed * 193.0) * 0.065) * profile.glitch * (0.5 + e)
+          : 0;
+      const driftX = Math.sin(this.elapsed * 0.62 + row.offset * 1.3) * 0.024 * profile.floatAmp + glitchJitterX;
+      const driftY = Math.cos(this.elapsed * 0.95 + row.offset * 0.9) * 0.018 * profile.floatAmp;
+
       row.group.position.x = THREE.MathUtils.lerp(row.group.position.x, driftX, rk);
       row.group.position.y = THREE.MathUtils.lerp(row.group.position.y, row.targetY + driftY, rk);
       row.group.position.z = THREE.MathUtils.lerp(row.group.position.z, row.targetZ, rk);
-      // Silky 3D kinetic pitch swoop as new active line glides into focus!
-      const targetPitch = row.offset === 0 ? this.transitionPulse * 0.16 : row.offset * 0.035;
+
+      const targetPitch = isActive ? this.transitionPulse * profile.pitchSwoop : row.offset * 0.035;
       row.group.rotation.x = THREE.MathUtils.lerp(row.group.rotation.x, targetPitch, rk);
       const s = THREE.MathUtils.lerp(row.group.scale.x, row.targetScale, rk);
       row.group.scale.setScalar(s);
 
-      // Update Curved Kinetic + Prismatic GLSL Core
-      row.coreMat.uniforms.uTime.value = this.elapsed;
-      row.coreMat.uniforms.uOpacity.value = row.liveOpacity;
-      row.coreMat.uniforms.uProgress.value = row.offset === 0 ? (hasSynced ? progressInLine : 1.0) : 0.0;
-      row.coreMat.uniforms.uSolar.value = row.offset === 0 ? e : 0.0;
-      (row.coreMat.uniforms.uBaseColor.value as THREE.Color).copy(this.liveBaseColor);
-      (row.coreMat.uniforms.uHiColor.value as THREE.Color).copy(this.liveHiColor);
-      (row.coreMat.uniforms.uGlowColor.value as THREE.Color).copy(this.liveGlowColor);
-      (row.coreMat.uniforms.uSolarColor.value as THREE.Color).copy(this.liveSolarColor);
+      // Update Curved Kinetic + Prismatic + Cyber Glitch GLSL Core
+      const u = row.coreMat.uniforms;
+      u.uTime.value = this.elapsed;
+      u.uOpacity.value = row.liveOpacity;
+      u.uProgress.value = isActive ? (hasSynced ? progressInLine : 1.0) : 0.0;
+      u.uSolar.value = isActive ? beatEnergy : 0.0;
+      u.uSweep.value = isActive ? profile.sweep : 0;
+      u.uShimmer.value = isActive ? profile.shimmer : 0;
+      u.uEdgeBoost.value = profile.edgeBoost;
+      u.uCurve.value = cfg.curveAmount;
+      u.uKinetic.value = isActive && cfg.kineticWaveEnabled ? 1.0 : 0.0;
+      u.uGlitch.value = isActive ? profile.glitch : 0.0;
+      u.uGlitchSlice.value = profile.glitchSlice;
+      u.uGlitchChroma.value = profile.glitchChroma;
+      u.uGlitchRate.value = profile.glitchRate;
+      (u.uBaseColor.value as THREE.Color).copy(this.liveBaseColor);
+      (u.uHiColor.value as THREE.Color).copy(this.liveHiColor);
+      (u.uGlowColor.value as THREE.Color).copy(this.liveGlowColor);
+      (u.uSolarColor.value as THREE.Color).copy(this.liveSolarColor);
 
-      // Update Soft Readability Silhouette
-      row.shadowMat.opacity = row.liveOpacity * (row.offset === 0 ? 0.88 : 0.48);
+      // Readability Silhouette
+      row.shadowMat.opacity = row.liveOpacity * (isActive ? 0.88 : 0.48);
 
-      // Update Sculpted 4-Tier Optical Halation Glow on Active Row
-      if (row.glowMat) {
+      // Sculpted 4-Tier Optical Halation Glow on Active Row
+      if (row.glowMat && row.glowMesh) {
         row.glowMat.color.copy(this.liveGlowColor);
-        row.glowMat.opacity = row.liveOpacity * (0.38 + e * 0.24);
+        const glowGain = cfg.glowEnabled ? cfg.glowStrength * profile.glowLift : 0;
+        row.glowMat.opacity = row.liveOpacity * Math.min(0.95, glowGain * (0.62 + beatEnergy * 0.42));
+        row.glowMesh.visible = row.glowMat.opacity > 0.008;
       }
 
       row.group.visible = row.liveOpacity > 0.008;
     }
 
-    // Track the exact singing frontier with a sleek anamorphic horizontal lens-flare glint!
-    const showFlare = hasSynced && progressInLine > 0.02 && progressInLine < 0.98 && visibleNow;
+    // Frontier Anamorphic Horizontal Lens-Flare Streak
+    const showFlare =
+      cfg.frontierFlareEnabled && hasSynced && progressInLine > 0.02 && progressInLine < 0.98 && visibleNow;
     const frontierU = THREE.MathUtils.lerp(this.activeTextMin, this.activeTextMax, progressInLine);
-    const frontierLocalX = (frontierU - 0.5) * ROW_WORLD_W * 1.10;
+    const frontierLocalX = (frontierU - 0.5) * ROW_WORLD_W * 1.1;
     this.frontierFlareMesh.position.x = THREE.MathUtils.lerp(
       this.frontierFlareMesh.position.x,
       frontierLocalX,
       1 - Math.exp(-14 * dt)
     );
-    const targetFlareOp = showFlare ? (0.34 + e * 0.36) * this.masterFade * (0.4 + 0.6 * stageEase) : 0;
+    const targetFlareOp = showFlare
+      ? (0.34 + beatEnergy * 0.36) * profile.edgeBoost * 0.85 * this.masterFade * (0.4 + 0.6 * stageEase)
+      : 0;
     this.frontierFlareMat.opacity += (targetFlareOp - this.frontierFlareMat.opacity) * (1 - Math.exp(-10 * dt));
     this.frontierFlareMesh.visible = this.frontierFlareMat.opacity > 0.01;
-    this.frontierFlareMesh.scale.set(1.0 + e * 0.32, 0.85 + e * 0.25, 1);
+    this.frontierFlareMesh.scale.set(1.0 + beatEnergy * 0.32, 0.85 + beatEnergy * 0.25, 1);
 
-    // Active-line warm multi-ellipse sun-bloom halo
-    const targetBloomOp = (0.16 + e * 0.16) * this.masterFade * (0.45 + 0.55 * stageEase);
+    // Warm Sun-Bloom Halo
+    const targetBloomOp = cfg.glowEnabled
+      ? (0.16 + beatEnergy * 0.16) * cfg.glowStrength * profile.glowLift * this.masterFade * (0.45 + 0.55 * stageEase)
+      : 0;
     this.bloomMat.opacity += (targetBloomOp - this.bloomMat.opacity) * (1 - Math.exp(-8 * dt));
-    const bScale = 1.0 + e * 0.14;
+    this.bloomMesh.visible = this.bloomMat.opacity > 0.006;
+    const bScale = 1.0 + beatEnergy * 0.14;
     this.bloomMesh.scale.set(bScale, bScale, 1);
   }
 
   public dispose(): void {
-    for (const b of this.bundleCache.values()) {
-      b.coreTexture.dispose();
-      b.glowTexture?.dispose();
-      b.shadowTexture.dispose();
-    }
-    this.bundleCache.clear();
+    this.flushBundleCache();
     this.emptyTex.dispose();
     this.bloomMat.map?.dispose();
     this.bloomMat.dispose();
@@ -1204,6 +1472,6 @@ export class SpatialFloatingLyrics3D {
       row.glowMat?.dispose();
     }
     this.rows[0]?.shadowMesh.geometry.dispose();
-    this.rows[2]?.coreMesh.geometry.dispose();
+    this.rows[3]?.coreMesh.geometry.dispose();
   }
 }

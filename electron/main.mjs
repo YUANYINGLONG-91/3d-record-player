@@ -240,12 +240,69 @@ function notifyDesktopLyricsState(open) {
   }
 }
 
+function notifyDesktopLyricsLockState(locked) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('auralis:desktop-lyrics-lock-state', Boolean(locked));
+  }
+}
+
+function getLyricsBoundsFile() {
+  return path.join(app.getPath('userData'), 'desktop-lyrics-bounds.json');
+}
+
+function loadSavedLyricsBounds(area) {
+  const defaultW = Math.min(880, Math.max(580, Math.round(area.width * 0.56)));
+  const defaultH = 148;
+  const fallback = {
+    width: defaultW,
+    height: defaultH,
+    x: Math.round(area.x + (area.width - defaultW) / 2),
+    y: Math.round(area.y + area.height - defaultH - 30),
+  };
+  try {
+    const file = getLyricsBoundsFile();
+    if (!fs.existsSync(file)) return fallback;
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const w = Math.max(420, Math.min(area.width, Number(saved.width) || defaultW));
+    const h = Math.max(108, Math.min(360, Number(saved.height) || defaultH));
+    const x = Math.max(area.x - 40, Math.min(area.x + area.width - 140, Number(saved.x) ?? fallback.x));
+    const y = Math.max(area.y, Math.min(area.y + area.height - 80, Number(saved.y) ?? fallback.y));
+    return { width: Math.round(w), height: Math.round(h), x: Math.round(x), y: Math.round(y) };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveLyricsBounds(bounds) {
+  try {
+    fs.writeFileSync(getLyricsBoundsFile(), JSON.stringify(bounds), 'utf8');
+  } catch {
+    // ignore write error
+  }
+}
+
+function resetDesktopLyricsBounds() {
+  if (!lyricsWindow || lyricsWindow.isDestroyed()) return;
+  const area = screen.getPrimaryDisplay().workArea;
+  const winW = Math.min(880, Math.max(580, Math.round(area.width * 0.56)));
+  const winH = 148;
+  const next = {
+    width: winW,
+    height: winH,
+    x: Math.round(area.x + (area.width - winW) / 2),
+    y: Math.round(area.y + area.height - winH - 30),
+  };
+  lyricsWindow.setBounds(next);
+  saveLyricsBounds(next);
+}
+
 function setDesktopLyricsLock(locked) {
   lyricsClickThroughLocked = Boolean(locked);
   if (lyricsWindow && !lyricsWindow.isDestroyed()) {
     lyricsWindow.setIgnoreMouseEvents(lyricsClickThroughLocked, { forward: true });
     lyricsWindow.webContents.send('auralis:desktop-lyrics-lock', lyricsClickThroughLocked);
   }
+  notifyDesktopLyricsLockState(lyricsClickThroughLocked);
   refreshTrayMenu();
 }
 
@@ -253,20 +310,20 @@ function openDesktopLyricsWindow() {
   if (lyricsWindow && !lyricsWindow.isDestroyed()) {
     lyricsWindow.showInactive();
     notifyDesktopLyricsState(true);
+    notifyDesktopLyricsLockState(lyricsClickThroughLocked);
     return true;
   }
 
   const area = screen.getPrimaryDisplay().workArea;
-  const winW = Math.min(820, Math.max(540, Math.round(area.width * 0.52)));
-  const winH = 128;
-  const x = Math.round(area.x + (area.width - winW) / 2);
-  const y = Math.round(area.y + area.height - winH - 28);
+  const bounds = loadSavedLyricsBounds(area);
 
   lyricsWindow = new BrowserWindow({
-    width: winW,
-    height: winH,
-    x,
-    y,
+    width: bounds.width,
+    height: bounds.height,
+    x: bounds.x,
+    y: bounds.y,
+    minWidth: 420,
+    minHeight: 108,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -285,6 +342,19 @@ function openDesktopLyricsWindow() {
   lyricsWindow.setAlwaysOnTop(true, 'screen-saver');
   lyricsClickThroughLocked = false;
 
+  let saveTimer = null;
+  const scheduleBoundsSave = () => {
+    if (!lyricsWindow || lyricsWindow.isDestroyed()) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      if (lyricsWindow && !lyricsWindow.isDestroyed()) {
+        saveLyricsBounds(lyricsWindow.getBounds());
+      }
+    }, 350);
+  };
+  lyricsWindow.on('moved', scheduleBoundsSave);
+  lyricsWindow.on('resized', scheduleBoundsSave);
+
   void lyricsWindow.loadFile(path.join(__dirname, 'desktop-lyrics.html'));
   lyricsWindow.webContents.on('did-finish-load', () => {
     if (lastLyricsPayload && lyricsWindow && !lyricsWindow.isDestroyed()) {
@@ -292,13 +362,16 @@ function openDesktopLyricsWindow() {
     }
   });
   lyricsWindow.on('closed', () => {
+    clearTimeout(saveTimer);
     lyricsWindow = null;
     lyricsClickThroughLocked = false;
     notifyDesktopLyricsState(false);
+    notifyDesktopLyricsLockState(false);
     refreshTrayMenu();
   });
 
   notifyDesktopLyricsState(true);
+  notifyDesktopLyricsLockState(false);
   refreshTrayMenu();
   return true;
 }
@@ -344,9 +417,16 @@ function refreshTrayMenu() {
         click: () => toggleDesktopLyricsWindow(),
       },
       {
-        label: lyricsClickThroughLocked ? 'Unlock Desktop Lyrics' : 'Lock Desktop Lyrics Click-Through',
+        label: lyricsClickThroughLocked
+          ? 'Unlock Desktop Lyrics (Ctrl+Alt+L)'
+          : 'Lock Desktop Lyrics Click-Through (Ctrl+Alt+L)',
         enabled: lyricsOpen,
         click: () => setDesktopLyricsLock(!lyricsClickThroughLocked),
+      },
+      {
+        label: 'Reset Desktop Lyrics Position',
+        enabled: lyricsOpen,
+        click: () => resetDesktopLyricsBounds(),
       },
       { type: 'separator' },
       {
@@ -386,6 +466,11 @@ function setupSystemTrayAndMediaKeys() {
     globalShortcut.register('MediaPlayPause', () => sendMediaAction('toggle-play'));
     globalShortcut.register('MediaNextTrack', () => sendMediaAction('next'));
     globalShortcut.register('MediaPreviousTrack', () => sendMediaAction('prev'));
+    globalShortcut.register('CommandOrControl+Alt+L', () => {
+      if (lyricsWindow && !lyricsWindow.isDestroyed()) {
+        setDesktopLyricsLock(!lyricsClickThroughLocked);
+      }
+    });
   } catch {
     // Ignore if another media app exclusively locks media keys
   }
@@ -409,6 +494,8 @@ function registerIpcHandlers() {
     }
   });
   ipcMain.on('auralis:lyrics-toggle-lock', () => setDesktopLyricsLock(!lyricsClickThroughLocked));
+  ipcMain.on('auralis:desktop-lyrics-set-lock', (_evt, locked) => setDesktopLyricsLock(Boolean(locked)));
+  ipcMain.on('auralis:desktop-lyrics-reset-pos', () => resetDesktopLyricsBounds());
   ipcMain.on('auralis:lyrics-close', () => closeDesktopLyricsWindow());
   ipcMain.on('auralis:lyrics-media-action', (_evt, action) => sendMediaAction(action));
 

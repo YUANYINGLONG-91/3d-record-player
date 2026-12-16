@@ -51,6 +51,21 @@ export interface DesktopLyricPayload {
   nextLine?: string;
   isPlaying: boolean;
   progressInLine: number; // 0..1
+  energy?: number; // 0..1 audio beat energy
+  // MineRadio-inspired Desktop Lyrics Live Styling & Controls
+  fontFamily?: string;
+  customFontDataUrl?: string | null;
+  fontWeight?: number;
+  letterSpacing?: number;
+  primaryColor?: string;
+  highlightColor?: string;
+  glowColor?: string;
+  sizeScale?: number; // 0.7..1.6
+  opacity?: number; // 0.3..1.0
+  linesMode?: 'single' | 'dual';
+  align?: 'center' | 'left' | 'right';
+  highlightFollow?: boolean;
+  cinemaFx?: boolean;
 }
 
 export interface TrackItem {
@@ -178,7 +193,10 @@ export interface AuralisDesktopBridge {
   onMediaAction?: (cb: (action: 'toggle-play' | 'next' | 'prev') => void) => () => void;
   toggleDesktopLyrics?: () => Promise<boolean>;
   updateDesktopLyrics?: (payload: DesktopLyricPayload) => void;
+  resetDesktopLyricsPosition?: () => void;
+  setDesktopLyricsLock?: (locked: boolean) => void;
   onDesktopLyricsState?: (cb: (open: boolean) => void) => () => void;
+  onDesktopLyricsLockState?: (cb: (locked: boolean) => void) => () => void;
   windowMinimize: () => void;
   windowMaximize: () => void;
   windowClose: () => void;

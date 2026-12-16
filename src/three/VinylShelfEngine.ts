@@ -21,6 +21,7 @@ import { TurntableModel } from './TurntableModel';
 import { NowPlayingEaselModel } from './NowPlayingEaselModel';
 import { HeroVinylBackdrop3D } from './HeroVinylBackdrop3D';
 import { SpatialFloatingLyrics3D, type SpatialLyricDensity } from './SpatialFloatingLyrics3D';
+import type { LyricsStudioConfig } from '../types/lyricsStudio';
 import { VinylRecordAssembly } from './VinylRecordModel';
 
 export type RenderQualityMode = 'ultra' | 'balanced';
@@ -403,6 +404,18 @@ export class VinylShelfEngine {
 
   public setSpatialLyricTranslation(show: boolean): void {
     this.spatialLyrics.setShowTranslation(show);
+  }
+
+  public setLyricsStudioConfig(cfg: LyricsStudioConfig, hasCustomFont = false): void {
+    this.spatialLyrics.setConfig(cfg, hasCustomFont);
+  }
+
+  public setLyricTimingOffset(offsetSec: number): void {
+    this.spatialLyrics.setTimingOffset(offsetSec);
+  }
+
+  public getResolvedLyricColorsHex(): { primary: string; highlight: string; glow: string } {
+    return this.spatialLyrics.getResolvedColorsHex();
   }
 
   public setLyricsData(lines: LyricLine[]): void {
