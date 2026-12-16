@@ -21,6 +21,8 @@ export class TurntableModel {
   private strobeLight: THREE.PointLight;
   private activeDiscGroup: THREE.Group | null = null;
   private activeAlbumId: string | null = null;
+  private activeFinish: AlbumRecord['vinylFinish'] | null = null;
+  private activeLabelTex: THREE.Texture | null = null;
 
   private armAngle = 0; // 0 = parked on rest, ~0.27..0.56 = playing groove
   private armLift = 0.055; // 0 = lowered onto vinyl, 0.055 = lifted above rest
@@ -442,21 +444,26 @@ export class TurntableModel {
         (this.activeDiscGroup.userData.dispose as (() => void) | undefined)?.();
         this.activeDiscGroup = null;
         this.activeAlbumId = null;
+        this.activeFinish = null;
+        this.activeLabelTex = null;
       }
       return;
     }
 
     this.clampGroup.visible = true;
 
-    if (this.activeAlbumId === album.id && this.activeDiscGroup) {
+    if (
+      this.activeAlbumId === album.id &&
+      this.activeFinish === album.vinylFinish &&
+      this.activeDiscGroup
+    ) {
       const labelMesh = this.activeDiscGroup.children[1] as THREE.Mesh | undefined;
-      if (labelMesh && labelTexture) {
+      if (labelMesh && labelTexture && this.activeLabelTex !== labelTexture) {
         const mat = labelMesh.material as THREE.MeshStandardMaterial;
-        if (!mat.map) {
-          mat.map = labelTexture;
-          mat.color.set('#ffffff');
-          mat.needsUpdate = true;
-        }
+        mat.map = labelTexture;
+        mat.color.set('#ffffff');
+        mat.needsUpdate = true;
+        this.activeLabelTex = labelTexture;
       }
       return;
     }
@@ -470,6 +477,8 @@ export class TurntableModel {
     this.activeDiscGroup.position.y = 0.043;
     this.platterGroup.add(this.activeDiscGroup);
     this.activeAlbumId = album.id;
+    this.activeFinish = album.vinylFinish;
+    this.activeLabelTex = labelTexture;
   }
 
   public setDustCoverOpen(open: boolean): void {

@@ -1,15 +1,15 @@
 {
-  "name": "3d-record-player",
+  "name": "vinylfm",
   "private": true,
-  "version": "3.3.0",
+  "version": "4.0.0",
   "license": "MIT",
   "author": "YUANYINGLONG-91",
-  "homepage": "https://yuanyinglong-91.github.io/3d-record-player/",
+  "homepage": "https://yuanyinglong-91.github.io/VinylFM/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/YUANYINGLONG-91/3d-record-player.git"
+    "url": "https://github.com/YUANYINGLONG-91/VinylFM.git"
   },
-  "description": "AURALIS — High-Precision 3D Record Player & Hi-Fi Listening Room (Web + Desktop)",
+  "description": "VinylFM — 3D Vinyl Record Player & Hi-Fi Listening Room (Web + Desktop)",
   "type": "module",
   "main": "electron/main.mjs",
   "scripts": {
@@ -39,8 +39,8 @@
     "vite": "^6.3.5"
   },
   "build": {
-    "appId": "com.auralis.recordplayer",
-    "productName": "AURALIS 3D Record Player",
+    "appId": "com.vinylfm.desktop",
+    "productName": "VinylFM",
     "directories": {
       "output": "release"
     },
@@ -61,7 +61,7 @@
           ]
         }
       ],
-      "artifactName": "AURALIS-3D-Record-Player-${version}-win-x64.exe",
+      "artifactName": "VinylFM-${version}-win-x64.exe",
       "signAndEditExecutable": false
     },
     "mac": {
@@ -76,7 +76,7 @@
           ]
         }
       ],
-      "artifactName": "AURALIS-3D-Record-Player-${version}-mac-${arch}.dmg"
+      "artifactName": "VinylFM-${version}-mac-${arch}.dmg"
     },
     "linux": {
       "icon": "build/icon.png",
@@ -89,7 +89,7 @@
           ]
         }
       ],
-      "artifactName": "AURALIS-3D-Record-Player-${version}-linux-x64.AppImage"
+      "artifactName": "VinylFM-${version}-linux-x64.AppImage"
     }
   }
 }

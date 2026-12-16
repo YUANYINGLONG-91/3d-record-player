@@ -1,10 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
+  ChevronLeft,
+  ChevronRight,
   Disc3,
   Grid2x2,
   Languages,
   Layers,
+  Library,
   Loader2,
   Minus,
   Radio,
@@ -20,6 +23,7 @@ import type {
   AlbumRecord,
   AmbientMixerLevels,
   CustomWindowBackground,
+  LyricDisplayMode,
   MusicPlatformId,
   NeteaseUserProfile,
   PlaybackMode,
@@ -39,6 +43,7 @@ import {
 import { CURATED_ALBUMS } from './data/curatedAlbums';
 import { VinylShelfEngine, type RenderQualityMode } from './three/VinylShelfEngine';
 import { VinylAudioEngine, type PlaybackSnapshot } from './audio/VinylAudioEngine';
+import { findActiveLyricIndex } from './audio/lyricsParser';
 import {
   compressImageFileToDataUrl,
   loadPreferences,
@@ -51,15 +56,24 @@ import { fetchNeteaseProfile } from './services/neteaseService';
 import { fetchQqProfile } from './services/qqMusicService';
 import { fetchSpotifyProfile, handleSpotifyWebCallbackIfPresent } from './services/spotifyService';
 import {
+  hydrateAlbumTracksIfNeeded,
   isPlatformAlbum,
   syncNeteaseAccountShelf,
   syncQqAccountShelf,
   syncSpotifyAccountShelf,
 } from './services/accountShelfSync';
+import {
+  getPageForAlbumIndex,
+  insertAlbumsPreservingPins,
+  MAX_PINNED_SLOTS,
+  normalizeShelfOrder,
+  SHELF_PAGE_SIZE,
+} from './utils/albumHelpers';
 import { useI18n } from './i18n/I18nContext';
 import { SearchModal } from './components/SearchModal';
 import { UploadAlbumModal } from './components/UploadAlbumModal';
 import { AlbumInspectorDrawer } from './components/AlbumInspectorDrawer';
+import { LibraryDrawer } from './components/LibraryDrawer';
 import { TurntableBar } from './components/TurntableBar';
 import { MusicAccountsModal } from './components/MusicAccountsModal';
 import { LyricsOverlay } from './components/LyricsOverlay';
@@ -68,6 +82,7 @@ import { SceneStudioPopover } from './components/SceneStudioPopover';
 import { buildAlbumFromLocalAudioFiles, extractDroppedFilesAndFolder } from './utils/localAudioParser';
 
 const PLAYBACK_MODES: PlaybackMode[] = ['sequential', 'repeat-all', 'repeat-one', 'shuffle'];
+const LYRIC_MODES: LyricDisplayMode[] = ['subtitle', 'stage', 'off'];
 
 export function App() {
   const { lang, toggleLang, t } = useI18n();
@@ -78,13 +93,18 @@ export function App() {
   const [albums, setAlbums] = useState<AlbumRecord[]>([]);
   const [loaded, setLoaded] = useState(false);
 
+  // Multi-page 3D Shelf pagination (15 pristine records per page)
+  const [currentPage, setCurrentPage] = useState(0);
+  const pageDirectionRef = useRef<-1 | 0 | 1>(0);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [hydratingAlbumId, setHydratingAlbumId] = useState<string | null>(null);
+
   const [theme, setTheme] = useState<ShelfMaterialTheme>('walnut-brass');
   const [ambiance, setAmbiance] = useState<RoomAmbianceMode>('malibu-sunset');
   const [customBg, setCustomBg] = useState<CustomWindowBackground | null>(null);
   const [sceneStudioOpen, setSceneStudioOpen] = useState(false);
   const [bloomEnabled, setBloomEnabled] = useState(true);
   const [dustCoverOpen, setDustCoverOpen] = useState(true);
-  const [videoSpeed, setVideoSpeed] = useState<number>(0.5);
   const [ambientMixer, setAmbientMixer] = useState<AmbientMixerLevels>({
     crackle: 0.55,
     rain: 0,
@@ -123,11 +143,12 @@ export function App() {
   const [droppedFileAlbum, setDroppedFileAlbum] = useState<AlbumRecord | null>(null);
   const [isViewportDragging, setIsViewportDragging] = useState(false);
 
-  // Playback state
+  // Playback & 3-Mode Lyrics state
   const [playingAlbum, setPlayingAlbum] = useState<AlbumRecord | null>(null);
   const [playingTrackIdx, setPlayingTrackIdx] = useState(0);
   const [playbackMode, setPlaybackMode] = useState<PlaybackMode>('repeat-all');
-  const [showLyrics, setShowLyrics] = useState(true);
+  const [lyricMode, setLyricMode] = useState<LyricDisplayMode>('subtitle');
+  const [desktopLyricsOpen, setDesktopLyricsOpen] = useState(false);
   const [playback, setPlayback] = useState<PlaybackSnapshot>({
     isPlaying: false,
     loading: false,
@@ -144,6 +165,34 @@ export function App() {
   const isDesktop = Boolean(typeof window !== 'undefined' && window.auralisDesktop?.isDesktop);
   const connectedCount = [neteaseProfile, qqProfile, spotifyProfile].filter(Boolean).length;
 
+  const totalPages = Math.max(1, Math.ceil(albums.length / SHELF_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages - 1);
+  const pageAlbums = useMemo(
+    () => albums.slice(safePage * SHELF_PAGE_SIZE, (safePage + 1) * SHELF_PAGE_SIZE),
+    [albums, safePage]
+  );
+
+  const albumsRef = useRef<AlbumRecord[]>(albums);
+  albumsRef.current = albums;
+  const playingAlbumRef = useRef<AlbumRecord | null>(playingAlbum);
+  playingAlbumRef.current = playingAlbum;
+  const safePageRef = useRef<number>(safePage);
+  safePageRef.current = safePage;
+
+  const activeTrack = playingAlbum
+    ? playingAlbum.tracks[playingTrackIdx] ?? playingAlbum.tracks[0] ?? null
+    : null;
+
+  const goToPage = useCallback((nextPage: number) => {
+    const maxPage = Math.max(0, Math.ceil(albumsRef.current.length / SHELF_PAGE_SIZE) - 1);
+    const clamped = Math.max(0, Math.min(maxPage, nextPage));
+    const prev = safePageRef.current;
+    if (clamped === prev) return;
+    pageDirectionRef.current = clamped > prev ? 1 : -1;
+    engineRef.current?.selectAlbum(null);
+    setCurrentPage(clamped);
+  }, []);
+
   const showSyncToast = useCallback((text: string, syncing: boolean) => {
     if (syncTimerRef.current) {
       window.clearTimeout(syncTimerRef.current);
@@ -157,6 +206,28 @@ export function App() {
     }
   }, []);
 
+  const hydrateAndUpdateAlbum = useCallback(async (album: AlbumRecord): Promise<AlbumRecord> => {
+    const needsHydration =
+      album.tracksLoaded === false ||
+      ((album.source === 'netease-playlist' ||
+        album.source === 'qq-playlist' ||
+        album.source === 'spotify-playlist') &&
+        album.tracks.length > 0 &&
+        !album.tracks.some((tr) => Boolean(tr.coverUrl)));
+    if (!needsHydration) return album;
+
+    setHydratingAlbumId(album.id);
+    try {
+      const hydrated = await hydrateAlbumTracksIfNeeded(album);
+      if (hydrated !== album) {
+        setAlbums((prev) => prev.map((a) => (a.id === hydrated.id ? { ...hydrated, pinned: a.pinned, sortOrder: a.sortOrder } : a)));
+      }
+      return hydrated;
+    } finally {
+      setHydratingAlbumId((curr) => (curr === album.id ? null : curr));
+    }
+  }, []);
+
   const syncAccountToShelf = useCallback(
     async (
       platform: MusicPlatformId,
@@ -166,28 +237,35 @@ export function App() {
       try {
         let synced: AlbumRecord[] = [];
         if (platform === 'netease') {
-          synced = await syncNeteaseAccountShelf(profile as NeteaseUserProfile, 15);
+          synced = await syncNeteaseAccountShelf(profile as NeteaseUserProfile);
         } else if (platform === 'qqmusic') {
-          synced = await syncQqAccountShelf(profile as QQUserProfile, 15);
+          synced = await syncQqAccountShelf(profile as QQUserProfile);
         } else {
-          synced = await syncSpotifyAccountShelf(profile as SpotifyUserProfile, 15);
+          synced = await syncSpotifyAccountShelf(profile as SpotifyUserProfile);
         }
 
         if (synced.length > 0) {
           setAlbums((prev) => {
             const incomingIds = new Set(synced.map((a) => a.id));
-            // Replace default curated albums & old copies from this platform; preserve user-uploaded custom vinyls & other connected platforms
             const kept = prev.filter(
               (a) =>
                 a.source !== 'curated' &&
                 !isPlatformAlbum(a, platform) &&
                 !incomingIds.has(a.id)
             );
-            return [...synced, ...kept];
+            return normalizeShelfOrder([...synced, ...kept]);
           });
+          pageDirectionRef.current = 0;
+          setCurrentPage(0);
           engineRef.current?.selectAlbum(null);
           engineRef.current?.flyToPreset('overview');
-          showSyncToast(t('syncedAccountToast'), false);
+          const pages = Math.max(1, Math.ceil(synced.length / SHELF_PAGE_SIZE));
+          showSyncToast(
+            lang === 'zh'
+              ? `已同步 ${synced.length} 张歌单与专辑（共 ${pages} 页 3D 架），喜欢的音乐已置顶`
+              : `Synced ${synced.length} playlists & albums (${pages} shelf pages) — Liked Music pinned`,
+            false
+          );
         } else {
           setSyncBanner(null);
         }
@@ -195,21 +273,19 @@ export function App() {
         setSyncBanner(null);
       }
     },
-    [showSyncToast, t]
+    [showSyncToast, t, lang]
   );
 
   const handlePlatformSignOutCleanup = useCallback(
-    (
-      platform: MusicPlatformId,
-      remainingConnected: boolean
-    ) => {
+    (platform: MusicPlatformId, remainingConnected: boolean) => {
       setAlbums((prev) => {
         const next = prev.filter((a) => !isPlatformAlbum(a, platform));
         if (next.length === 0 && !remainingConnected) {
-          return CURATED_ALBUMS;
+          return normalizeShelfOrder(CURATED_ALBUMS);
         }
-        return next;
+        return normalizeShelfOrder(next);
       });
+      setCurrentPage(0);
     },
     []
   );
@@ -256,27 +332,72 @@ export function App() {
     [spotifyProfile, neteaseProfile, qqProfile, syncAccountToShelf, handlePlatformSignOutCleanup]
   );
 
-  const playAlbumRef = useRef<(album: AlbumRecord, trackIdx?: number) => void>(() => {});
+  const playAlbumRef = useRef<
+    (album: AlbumRecord, trackIdx?: number, opts?: { dockToEasel?: boolean }) => void
+  >(() => {});
   const toggleTurntableRef = useRef<() => void>(() => {});
   const handleTrackEndedRef = useRef<() => void>(() => {});
   const stepTrackRef = useRef<(dir: 1 | -1) => void>(() => {});
+  const locateAndSelectRef = useRef<(album: AlbumRecord) => void>(() => {});
+  const hydrateSelectRef = useRef<(album: AlbumRecord | null) => void>(() => {});
 
-  const handlePlayAlbum = useCallback((album: AlbumRecord, trackIdx = 0) => {
-    const safeIdx = Math.max(0, Math.min(album.tracks.length - 1, trackIdx));
-    setPlayingAlbum(album);
-    setPlayingTrackIdx(safeIdx);
-    const track = album.tracks[safeIdx];
-    void audioRef.current?.playAlbumTrack(album, track);
-  }, []);
+  const handlePlayAlbum = useCallback(
+    (album: AlbumRecord, trackIdx = 0, opts: { dockToEasel?: boolean } = {}) => {
+      const shouldDock = opts.dockToEasel !== false;
+      const safeInitialIdx = Math.max(0, Math.min(Math.max(0, album.tracks.length - 1), trackIdx));
+
+      // Immediately fly & dock the playing record straight onto the standalone Turntable Easel!
+      if (shouldDock) {
+        engineRef.current?.dockPlayingToEasel(album);
+      }
+
+      setPlayingAlbum(album);
+      setPlayingTrackIdx(safeInitialIdx);
+
+      void (async () => {
+        const hydrated = await hydrateAndUpdateAlbum(album);
+        const finalIdx = Math.max(0, Math.min(Math.max(0, hydrated.tracks.length - 1), trackIdx));
+        setPlayingAlbum((curr) => (curr && curr.id === hydrated.id ? hydrated : curr));
+        setPlayingTrackIdx(finalIdx);
+        const track = hydrated.tracks[finalIdx];
+        await audioRef.current?.playAlbumTrack(hydrated, track);
+      })();
+    },
+    [hydrateAndUpdateAlbum]
+  );
 
   playAlbumRef.current = handlePlayAlbum;
+
+  const handleLocateAlbum = useCallback((album: AlbumRecord) => {
+    const idx = albumsRef.current.findIndex((a) => a.id === album.id);
+    if (idx < 0) return;
+    const targetPage = getPageForAlbumIndex(idx);
+    if (targetPage !== safePageRef.current) {
+      pageDirectionRef.current = targetPage > safePageRef.current ? 1 : -1;
+      setCurrentPage(targetPage);
+    }
+    engineRef.current?.selectAlbum(album.id);
+  }, []);
+
+  locateAndSelectRef.current = handleLocateAlbum;
+
+  hydrateSelectRef.current = (album) => {
+    setSelectedAlbum(album);
+    setIsFlipped(false);
+    setIsInspectSpinning(false);
+    if (album) {
+      void hydrateAndUpdateAlbum(album).then((hydrated) => {
+        setSelectedAlbum((curr) => (curr && curr.id === hydrated.id ? hydrated : curr));
+      });
+    }
+  };
 
   toggleTurntableRef.current = () => {
     if (playingAlbum) {
       audioRef.current?.togglePause();
     } else {
-      const target = selectedAlbum ?? albums[0];
-      if (target) handlePlayAlbum(target, 0);
+      const target = selectedAlbum ?? pageAlbums[0] ?? albums[0];
+      if (target) handlePlayAlbum(target, 0, { dockToEasel: true });
     }
   };
 
@@ -284,37 +405,90 @@ export function App() {
     if (!playingAlbum || playingAlbum.tracks.length === 0) return;
     const len = playingAlbum.tracks.length;
     if (playbackMode === 'repeat-one') {
-      handlePlayAlbum(playingAlbum, playingTrackIdx);
+      handlePlayAlbum(playingAlbum, playingTrackIdx, { dockToEasel: false });
     } else if (playbackMode === 'shuffle') {
       const next = len > 1 ? Math.floor(Math.random() * len) : 0;
-      handlePlayAlbum(playingAlbum, next);
+      handlePlayAlbum(playingAlbum, next, { dockToEasel: false });
     } else if (playingTrackIdx + 1 < len) {
-      handlePlayAlbum(playingAlbum, playingTrackIdx + 1);
+      handlePlayAlbum(playingAlbum, playingTrackIdx + 1, { dockToEasel: false });
     } else if (playbackMode === 'repeat-all') {
-      handlePlayAlbum(playingAlbum, 0);
+      handlePlayAlbum(playingAlbum, 0, { dockToEasel: false });
     }
   };
 
   stepTrackRef.current = (dir) => {
     if (!playingAlbum || playingAlbum.tracks.length === 0) {
-      const target = selectedAlbum ?? albums[0];
-      if (target) handlePlayAlbum(target, 0);
+      const target = selectedAlbum ?? pageAlbums[0] ?? albums[0];
+      if (target) handlePlayAlbum(target, 0, { dockToEasel: true });
       return;
     }
     const len = playingAlbum.tracks.length;
     const next = (playingTrackIdx + dir + len) % len;
-    handlePlayAlbum(playingAlbum, next);
+    handlePlayAlbum(playingAlbum, next, { dockToEasel: false });
   };
 
-  // Subscribe to Electron System Tray & Hardware Global Media Keys
+  // Subscribe to Electron System Tray, Global Media Keys, & Desktop Floating Lyrics state
   useEffect(() => {
-    const unsub = window.auralisDesktop?.onMediaAction?.((action) => {
+    const unsubMedia = window.auralisDesktop?.onMediaAction?.((action) => {
       if (action === 'toggle-play') toggleTurntableRef.current();
       else if (action === 'next') stepTrackRef.current(1);
       else if (action === 'prev') stepTrackRef.current(-1);
     });
-    return () => unsub?.();
+    const unsubLyrics = window.auralisDesktop?.onDesktopLyricsState?.((open) => {
+      setDesktopLyricsOpen(open);
+    });
+    return () => {
+      unsubMedia?.();
+      unsubLyrics?.();
+    };
   }, []);
+
+  // Push live synced lyrics to Electron Desktop Floating Lyrics window whenever active
+  useEffect(() => {
+    if (!isDesktop || !desktopLyricsOpen) return;
+    if (!playingAlbum) {
+      window.auralisDesktop?.updateDesktopLyrics?.({
+        trackTitle: 'VinylFM',
+        artist: '',
+        line: lang === 'zh' ? 'VinylFM · 等待播放同步歌词' : 'VinylFM · Ready to spin',
+        isPlaying: false,
+        progressInLine: 1,
+      });
+      return;
+    }
+
+    const tr = playingAlbum.tracks[playingTrackIdx] ?? playingAlbum.tracks[0];
+    const lines = playback.lyrics;
+    const idx = findActiveLyricIndex(lines, playback.currentTime);
+    const curr = idx >= 0 ? lines[idx] : lines[0];
+    const next = idx >= 0 && idx + 1 < lines.length ? lines[idx + 1] : null;
+    let progressInLine = 1;
+    if (curr) {
+      const start = curr.time;
+      const end = next ? next.time : Math.max(playback.duration, start + 4.5);
+      progressInLine = Math.max(0, Math.min(1, (playback.currentTime - start) / Math.max(0.4, end - start)));
+    }
+
+    window.auralisDesktop?.updateDesktopLyrics?.({
+      trackTitle: tr?.title || playingAlbum.title,
+      artist: tr?.artist || playingAlbum.artist,
+      line: curr?.text || `${tr?.title || playingAlbum.title} — ${tr?.artist || playingAlbum.artist}`,
+      trans: curr?.trans,
+      nextLine: next?.text,
+      isPlaying: playback.isPlaying,
+      progressInLine,
+    });
+  }, [
+    isDesktop,
+    desktopLyricsOpen,
+    playingAlbum,
+    playingTrackIdx,
+    playback.lyrics,
+    playback.currentTime,
+    playback.duration,
+    playback.isPlaying,
+    lang,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -338,13 +512,21 @@ export function App() {
         },
         onSelectAlbum: (album) => {
           if (!active) return;
-          setSelectedAlbum(album);
-          setIsFlipped(false);
-          setIsInspectSpinning(false);
+          hydrateSelectRef.current(album);
         },
         onPlayAlbum: (album) => {
           if (!active) return;
-          playAlbumRef.current(album, 0);
+          playAlbumRef.current(album, 0, { dockToEasel: true });
+        },
+        onQuickPlayAlbum: (album) => {
+          if (!active) return;
+          playAlbumRef.current(album, 0, { dockToEasel: true });
+        },
+        onInspectPlaying: () => {
+          if (!active) return;
+          if (playingAlbumRef.current) {
+            locateAndSelectRef.current(playingAlbumRef.current);
+          }
         },
         onToggleTurntable: () => {
           if (!active) return;
@@ -374,7 +556,8 @@ export function App() {
         setCustomBg(savedCustomBg);
         engineRef.current?.setCustomBackground(savedCustomBg);
       }
-      const savedMode = localStorage.getItem('auralis_ambiance_v3') as RoomAmbianceMode | null;
+      const savedMode = (localStorage.getItem('vinylfm_ambiance_v4') ??
+        localStorage.getItem('auralis_ambiance_v3')) as RoomAmbianceMode | null;
       if (
         savedMode &&
         (['tokyo-rain', 'malibu-sunset', 'nordic-cabin', 'kyoto-sunny', 'neon-bar'].includes(savedMode) ||
@@ -383,7 +566,8 @@ export function App() {
         setAmbiance(savedMode);
         engineRef.current?.setAmbiance(savedMode);
       }
-      setAlbums(storedAlbums);
+      const normalized = normalizeShelfOrder(storedAlbums);
+      setAlbums(normalized);
       setTheme(prefs.theme);
       setLayoutMode(prefs.layoutMode);
       setNeteaseProfile(ncmProf);
@@ -391,12 +575,11 @@ export function App() {
       setSpotifyProfile(spProf);
       engineRef.current?.setTheme(prefs.theme);
       engineRef.current?.setLayoutMode(prefs.layoutMode);
-      engineRef.current?.setAlbums(storedAlbums);
+      engineRef.current?.setAlbums(normalized.slice(0, SHELF_PAGE_SIZE), 0);
       setLoaded(true);
 
-      // Auto-replace default curated records on startup if user is already signed in (e.g. returning from Spotify OAuth or reopening app)
       const onlyDefaultOrMissingPlatform = (plat: MusicPlatformId) =>
-        !storedAlbums.some((a) => isPlatformAlbum(a, plat));
+        !normalized.some((a) => isPlatformAlbum(a, plat));
       if (ncmProf && onlyDefaultOrMissingPlatform('netease')) {
         void syncAccountToShelf('netease', ncmProf);
       } else if (qqProf && onlyDefaultOrMissingPlatform('qqmusic')) {
@@ -415,9 +598,18 @@ export function App() {
     };
   }, []);
 
+  // Clamp currentPage cleanly when albums shrink
+  useEffect(() => {
+    const maxPage = Math.max(0, Math.ceil(albums.length / SHELF_PAGE_SIZE) - 1);
+    if (currentPage > maxPage) {
+      pageDirectionRef.current = 0;
+      setCurrentPage(maxPage);
+    }
+  }, [albums.length, currentPage]);
+
+  // Persist full library to IndexedDB + push ONLY the active page's <= 15 albums to the 3D engine!
   useEffect(() => {
     if (!loaded) return;
-    engineRef.current?.setAlbums(albums);
     void saveAllAlbums(albums);
     if (selectedAlbum) {
       const updated = albums.find((a) => a.id === selectedAlbum.id) ?? null;
@@ -428,13 +620,23 @@ export function App() {
       if (!updatedPlay) {
         audioRef.current?.stop();
         setPlayingAlbum(null);
+      } else if (updatedPlay !== playingAlbum) {
+        setPlayingAlbum(updatedPlay);
       }
     }
   }, [albums, loaded]);
 
   useEffect(() => {
-    engineRef.current?.setPlaybackState(playingAlbum, playback.isPlaying, playback.progress);
-  }, [playingAlbum, playback.isPlaying, playback.progress]);
+    if (!loaded) return;
+    const dir = pageDirectionRef.current;
+    pageDirectionRef.current = 0;
+    engineRef.current?.setAlbums(pageAlbums, dir);
+  }, [pageAlbums, loaded]);
+
+  // Push live playback state + ACTUAL PLAYING TRACK (for real song cover on Easel & Turntable label!)
+  useEffect(() => {
+    engineRef.current?.setPlaybackState(playingAlbum, activeTrack, playback.isPlaying, playback.progress);
+  }, [playingAlbum, activeTrack, playback.isPlaying, playback.progress]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -444,6 +646,7 @@ export function App() {
           setSearchOpen(false);
           setUploadOpen(false);
           setAccountsOpen(false);
+          setLibraryOpen(false);
         }
         return;
       }
@@ -452,10 +655,17 @@ export function App() {
         e.preventDefault();
         setSearchTab('online');
         setSearchOpen(true);
+      } else if (e.key === '[') {
+        goToPage(safePage - 1);
+      } else if (e.key === ']') {
+        goToPage(safePage + 1);
       } else if (e.key === 'Escape') {
         if (searchOpen) setSearchOpen(false);
         else if (uploadOpen) setUploadOpen(false);
         else if (accountsOpen) setAccountsOpen(false);
+        else if (posterOpen) setPosterOpen(false);
+        else if (lyricMode === 'stage') setLyricMode('subtitle');
+        else if (libraryOpen) setLibraryOpen(false);
         else if (selectedAlbum) engineRef.current?.selectAlbum(null);
       } else if (e.key === ' ' && playingAlbum) {
         e.preventDefault();
@@ -464,14 +674,27 @@ export function App() {
         const idx = albums.findIndex((a) => a.id === selectedAlbum.id);
         if (idx >= 0) {
           const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + albums.length) % albums.length;
-          engineRef.current?.selectAlbum(albums[nextIdx].id);
+          handleLocateAlbum(albums[nextIdx]);
         }
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, uploadOpen, accountsOpen, selectedAlbum, playingAlbum, albums]);
+  }, [
+    searchOpen,
+    uploadOpen,
+    accountsOpen,
+    posterOpen,
+    lyricMode,
+    libraryOpen,
+    selectedAlbum,
+    playingAlbum,
+    albums,
+    safePage,
+    goToPage,
+    handleLocateAlbum,
+  ]);
 
   const handleChangeTheme = (nextTheme: ShelfMaterialTheme) => {
     setTheme(nextTheme);
@@ -487,6 +710,7 @@ export function App() {
 
   const handleChangeAmbiance = (nextMode: RoomAmbianceMode) => {
     setAmbiance(nextMode);
+    localStorage.setItem('vinylfm_ambiance_v4', nextMode);
     localStorage.setItem('auralis_ambiance_v3', nextMode);
     engineRef.current?.setAmbiance(nextMode);
     const presetMixer: AmbientMixerLevels =
@@ -512,10 +736,10 @@ export function App() {
     setCustomBg(immediate);
     engineRef.current?.setCustomBackground(immediate);
     setAmbiance('custom');
+    localStorage.setItem('vinylfm_ambiance_v4', 'custom');
     localStorage.setItem('auralis_ambiance_v3', 'custom');
     engineRef.current?.setAmbiance('custom');
 
-    // Background tint adaptation + IndexedDB persistence without blocking instant playback!
     void persistCustomBackgroundFile(file, immediate).then((tintHex) => {
       setCustomBg((curr) => {
         if (!curr || curr.url !== immediate.url) return curr;
@@ -568,21 +792,57 @@ export function App() {
     engineRef.current?.setDustCoverOpen(next);
   };
 
-  const handleToggleVideoSpeed = () => {
-    const next = videoSpeed < 0.9 ? 1.0 : 0.5;
-    setVideoSpeed(next);
-    engineRef.current?.setVideoPlaybackRate(next);
-  };
+  const handleTogglePin = useCallback(
+    (albumId: string) => {
+      setAlbums((prev) => {
+        const target = prev.find((a) => a.id === albumId);
+        if (!target) return prev;
+        const willPin = !target.pinned;
+        let next = prev.map((a) => ({ ...a }));
+
+        if (willPin) {
+          const currentPinned = next.filter((a) => a.pinned);
+          if (currentPinned.length >= MAX_PINNED_SLOTS) {
+            const toUnpinId = currentPinned[currentPinned.length - 1].id;
+            next = next.map((a) => (a.id === toUnpinId ? { ...a, pinned: false } : a));
+          }
+          next = next.map((a) => (a.id === albumId ? { ...a, pinned: true } : a));
+        } else {
+          next = next.map((a) => (a.id === albumId ? { ...a, pinned: false } : a));
+        }
+
+        return normalizeShelfOrder(next);
+      });
+      showSyncToast(
+        lang === 'zh' ? '已更新顶部英雄展台置顶' : 'Updated Top Hero Ledge pins',
+        false
+      );
+    },
+    [showSyncToast, lang]
+  );
+
+  const handleMoveAlbum = useCallback((albumId: string, dir: -1 | 1) => {
+    setAlbums((prev) => {
+      const idx = prev.findIndex((a) => a.id === albumId);
+      const swapIdx = idx + dir;
+      if (idx < 0 || swapIdx < 0 || swapIdx >= prev.length) return prev;
+      if (Boolean(prev[idx].pinned) !== Boolean(prev[swapIdx].pinned)) return prev;
+      const copy = [...prev];
+      const temp = copy[idx];
+      copy[idx] = copy[swapIdx];
+      copy[swapIdx] = temp;
+      return normalizeShelfOrder(copy);
+    });
+  }, []);
 
   const handleSaveAlbum = (record: AlbumRecord) => {
-    setAlbums((prev) => {
-      const exists = prev.some((a) => a.id === record.id);
-      if (exists) return prev.map((a) => (a.id === record.id ? record : a));
-      return [record, ...prev];
-    });
-    setTimeout(() => {
-      engineRef.current?.selectAlbum(record.id);
-    }, 80);
+    const nextList = insertAlbumsPreservingPins(albumsRef.current, [record]);
+    const targetIdx = nextList.findIndex((a) => a.id === record.id);
+    const targetPage = getPageForAlbumIndex(targetIdx);
+    pageDirectionRef.current = 0;
+    setAlbums(nextList);
+    setCurrentPage(targetPage);
+    engineRef.current?.selectAlbum(record.id);
   };
 
   const handleAddAlbums = (
@@ -593,41 +853,45 @@ export function App() {
     focusQqMid?: string
   ) => {
     if (incoming.length === 0) return;
-    setAlbums((prev) => {
-      const incomingIds = new Set(incoming.map((a) => a.id));
-      const kept = prev.filter((a) => !incomingIds.has(a.id));
-      return [...incoming, ...kept];
-    });
+    const nextList = insertAlbumsPreservingPins(albumsRef.current, incoming);
     const first = incoming[0];
-    setTimeout(() => {
-      engineRef.current?.selectAlbum(first.id);
-      if (playFirst) {
-        let tIdx = 0;
-        if (focusNeteaseId) {
-          const found = first.tracks.findIndex((tr) => tr.neteaseId === focusNeteaseId);
-          if (found >= 0) tIdx = found;
-        } else if (focusQqMid) {
-          const found = first.tracks.findIndex((tr) => tr.qqSongMid === focusQqMid);
-          if (found >= 0) tIdx = found;
-        } else if (focusTrackTitle) {
-          const low = focusTrackTitle.toLowerCase();
-          const found = first.tracks.findIndex((tr) => tr.title.toLowerCase().includes(low));
-          if (found >= 0) tIdx = found;
-        }
-        handlePlayAlbum(first, tIdx);
+    const targetIdx = nextList.findIndex((a) => a.id === first.id);
+    const targetPage = getPageForAlbumIndex(targetIdx);
+
+    pageDirectionRef.current = 0;
+    setAlbums(nextList);
+    setCurrentPage(targetPage);
+
+    if (playFirst) {
+      let tIdx = 0;
+      if (focusNeteaseId) {
+        const found = first.tracks.findIndex((tr) => tr.neteaseId === focusNeteaseId);
+        if (found >= 0) tIdx = found;
+      } else if (focusQqMid) {
+        const found = first.tracks.findIndex((tr) => tr.qqSongMid === focusQqMid);
+        if (found >= 0) tIdx = found;
+      } else if (focusTrackTitle) {
+        const low = focusTrackTitle.toLowerCase();
+        const found = first.tracks.findIndex((tr) => tr.title.toLowerCase().includes(low));
+        if (found >= 0) tIdx = found;
       }
-    }, 90);
+      handlePlayAlbum(first, tIdx, { dockToEasel: true });
+    } else {
+      engineRef.current?.selectAlbum(first.id);
+    }
   };
 
   const handleDeleteAlbum = (albumId: string) => {
-    setAlbums((prev) => prev.filter((a) => a.id !== albumId));
+    setAlbums((prev) => normalizeShelfOrder(prev.filter((a) => a.id !== albumId)));
     if (selectedAlbum?.id === albumId) {
       engineRef.current?.selectAlbum(null);
     }
   };
 
   const handleResetDemoShelf = () => {
-    setAlbums(CURATED_ALBUMS);
+    pageDirectionRef.current = 0;
+    setAlbums(normalizeShelfOrder(CURATED_ALBUMS));
+    setCurrentPage(0);
     engineRef.current?.selectAlbum(null);
     engineRef.current?.flyToPreset('overview');
   };
@@ -638,20 +902,18 @@ export function App() {
     const { files, folderName } = await extractDroppedFilesAndFolder(e.dataTransfer);
     if (files.length === 0) return;
 
-    // 1. If dropped a local audio folder or MP3/FLAC/WAV tracks -> press entire local album and spin!
     const localAlbum = await buildAlbumFromLocalAudioFiles(files, folderName);
     if (localAlbum) {
       handleAddAlbums([localAlbum], true);
       showSyncToast(
         lang === 'zh'
-          ? `已压制本地专辑《${localAlbum.title}》（${localAlbum.tracks.length} 首）并上盘播放`
+          ? `已压制本地专辑《${localAlbum.title}》（${localAlbum.tracks.length} 首）并放到唱机展示架开播`
           : `Pressed local album "${localAlbum.title}" (${localAlbum.tracks.length} tracks) onto 3D vinyl`,
         false
       );
       return;
     }
 
-    // 2. Otherwise fall back to single cover art drop -> open Upload Studio pre-filled
     const file = files.find((f) => f.type.startsWith('image/'));
     if (!file) return;
     const coverData = await compressImageFileToDataUrl(file, 1024);
@@ -684,6 +946,11 @@ export function App() {
     setUploadOpen(true);
   };
 
+  const handleToggleDesktopLyrics = async () => {
+    const next = await window.auralisDesktop?.toggleDesktopLyrics?.();
+    if (typeof next === 'boolean') setDesktopLyricsOpen(next);
+  };
+
   const themeOptions: Array<{ id: ShelfMaterialTheme; label: string; color: string }> = [
     { id: 'walnut-brass', label: t('themeWalnut'), color: '#6b4228' },
     { id: 'obsidian-steel', label: t('themeObsidian'), color: '#22242a' },
@@ -710,7 +977,7 @@ export function App() {
       {/* Desktop frameless drag strip */}
       {isDesktop && (
         <div className="desktop-titlebar">
-          <div className="desktop-drag-zone">AURALIS · 3D RECORD PLAYER</div>
+          <div className="desktop-drag-zone">VINYLFM · 3D VINYL LISTENING ROOM</div>
           <div className="desktop-win-controls">
             <button type="button" onClick={() => window.auralisDesktop?.windowMinimize()} aria-label="Minimize">
               <Minus size={13} />
@@ -734,7 +1001,7 @@ export function App() {
       {!loaded && (
         <div className="boot-splash-overlay">
           <div className="boot-vinyl-spinner" />
-          <span>AURALIS 3D</span>
+          <span>VINYLFM</span>
         </div>
       )}
 
@@ -753,9 +1020,17 @@ export function App() {
                 <circle cx="12" cy="12" r="1.4" fill="#14110f" />
               </svg>
             </span>
-            <span>AURALIS 3D</span>
+            <span>VinylFM</span>
           </div>
-          <span className="count-badge">{albums.length} LPs</span>
+          <button
+            type="button"
+            className={`count-badge count-badge-btn ${libraryOpen ? 'active' : ''}`}
+            onClick={() => setLibraryOpen((v) => !v)}
+            title={lang === 'zh' ? '打开全部黑胶与歌单曲库管理' : 'Open Full Vinyl Library Manager'}
+          >
+            <Library size={11} />
+            <span>{albums.length} LPs</span>
+          </button>
         </div>
 
         {/* Prominent Center-Stage Online Search Pill */}
@@ -878,8 +1153,26 @@ export function App() {
         </div>
       )}
 
+      {/* Left Full Library Drawer (Unlimited Collections, Pinning & Reordering) */}
+      <LibraryDrawer
+        isOpen={libraryOpen}
+        albums={albums}
+        playingAlbumId={playingAlbum?.id ?? null}
+        selectedAlbumId={selectedAlbum?.id ?? null}
+        onClose={() => setLibraryOpen(false)}
+        onLocateAlbum={(alb) => {
+          handleLocateAlbum(alb);
+        }}
+        onPlayAlbum={(alb) => {
+          handlePlayAlbum(alb, 0, { dockToEasel: true });
+        }}
+        onTogglePin={handleTogglePin}
+        onMoveAlbum={handleMoveAlbum}
+        onDeleteAlbum={handleDeleteAlbum}
+      />
+
       {/* Hover Peek Tooltip */}
-      {hoveredAlbum && hoveredAlbum.album.id !== selectedAlbum?.id && (
+      {hoveredAlbum && hoveredAlbum.album.id !== selectedAlbum?.id && lyricMode !== 'stage' && (
         <div className="hover-tooltip" style={{ left: `${tooltipX}px`, top: `${tooltipY}px` }}>
           <img src={hoveredAlbum.album.coverUrl} alt={hoveredAlbum.album.title} />
           <div className="hover-tooltip-body">
@@ -889,7 +1182,7 @@ export function App() {
             </div>
             <div className="hover-tooltip-meta">
               <span className="hover-genre-pill">{hoveredAlbum.album.genre}</span>
-              <span>{hoveredAlbum.album.tracks.length} tracks</span>
+              <span>{hoveredAlbum.album.trackCount || hoveredAlbum.album.tracks.length} tracks</span>
             </div>
             <div className="hover-tooltip-hint">{t('hoverHint')}</div>
           </div>
@@ -902,6 +1195,7 @@ export function App() {
         vinylPull={vinylPull}
         isFlipped={isFlipped}
         isSpinning={isInspectSpinning}
+        hydrating={Boolean(selectedAlbum && hydratingAlbumId === selectedAlbum.id)}
         playingAlbumId={playingAlbum?.id ?? null}
         playingTrackIndex={playingTrackIdx}
         isPlaying={playback.isPlaying}
@@ -919,7 +1213,8 @@ export function App() {
           setIsInspectSpinning(next);
           engineRef.current?.setInspectSpinning(next);
         }}
-        onPlayAlbum={handlePlayAlbum}
+        onTogglePin={handleTogglePin}
+        onPlayAlbum={(alb, tIdx) => handlePlayAlbum(alb, tIdx ?? 0, { dockToEasel: true })}
         onEditAlbum={(alb) => {
           setEditingAlbum(alb);
           setDroppedFileAlbum(null);
@@ -929,13 +1224,78 @@ export function App() {
         onReturnToShelf={() => engineRef.current?.selectAlbum(null)}
       />
 
-      {/* MineRadio-style Synced Floating Lyrics Overlay */}
+      {/* 3D Shelf Paging Capsule (Shown when library exceeds 15 records) */}
+      {totalPages > 1 && lyricMode !== 'stage' && (
+        <div
+          className={`shelf-pager-pill ${selectedAlbum ? 'shifted-left' : ''} ${
+            lyricMode === 'subtitle' && playback.lyrics.length > 0 && playingAlbum ? 'lifted-above-ribbon' : ''
+          }`}
+          role="navigation"
+          aria-label="3D Shelf Pages"
+        >
+          <button
+            type="button"
+            className="pager-arrow"
+            disabled={safePage === 0}
+            onClick={() => goToPage(safePage - 1)}
+            title={`${t('prevPage')} ([)`}
+            aria-label={t('prevPage')}
+          >
+            <ChevronLeft size={14} />
+          </button>
+
+          <div className="pager-dots">
+            {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
+              const pIdx =
+                totalPages <= 7
+                  ? i
+                  : Math.min(totalPages - 7, Math.max(0, safePage - 3)) + i;
+              return (
+                <button
+                  key={pIdx}
+                  type="button"
+                  className={`pager-dot ${pIdx === safePage ? 'active' : ''}`}
+                  onClick={() => goToPage(pIdx)}
+                  aria-label={`Page ${pIdx + 1}`}
+                />
+              );
+            })}
+          </div>
+
+          <span className="pager-label">
+            {lang === 'zh'
+              ? `第 ${safePage + 1} / ${totalPages} 页`
+              : `Page ${safePage + 1} / ${totalPages}`}
+          </span>
+
+          <button
+            type="button"
+            className="pager-arrow"
+            disabled={safePage >= totalPages - 1}
+            onClick={() => goToPage(safePage + 1)}
+            title={`${t('nextPage')} (])`}
+            aria-label={t('nextPage')}
+          >
+            <ChevronRight size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* 3-Mode Synced Lyrics System (Mode 1: Cinema Subtitle Ribbon | Mode 2: MineRadio Liquid-Glass Vinyl Stage) */}
       <LyricsOverlay
-        visible={showLyrics && Boolean(playingAlbum)}
+        mode={lyricMode}
+        album={playingAlbum}
+        track={activeTrack}
         lyrics={playback.lyrics}
         currentTime={playback.currentTime}
-        trackTitle={playingAlbum?.tracks[playingTrackIdx]?.title}
+        duration={playback.duration}
+        isPlaying={playback.isPlaying}
         inspectorOpen={Boolean(selectedAlbum)}
+        isDesktop={isDesktop}
+        desktopLyricsOpen={desktopLyricsOpen}
+        onChangeMode={setLyricMode}
+        onSeekTime={(sec) => audioRef.current?.seekToTime(sec)}
+        onToggleDesktopLyrics={isDesktop ? () => void handleToggleDesktopLyrics() : undefined}
       />
 
       {/* Bottom Turntable Audio Bar */}
@@ -948,8 +1308,9 @@ export function App() {
         currentTime={playback.currentTime}
         duration={playback.duration}
         streamSource={playback.streamSource}
-        hasLyrics={playback.lyrics.length > 0}
-        showLyrics={showLyrics}
+        lyricMode={lyricMode}
+        isDesktop={isDesktop}
+        desktopLyricsOpen={desktopLyricsOpen}
         playbackMode={playbackMode}
         statusNotice={playback.statusNotice}
         volume={volume}
@@ -958,7 +1319,7 @@ export function App() {
         onPrevTrack={() => {
           if (!playingAlbum) return;
           const next = (playingTrackIdx - 1 + playingAlbum.tracks.length) % playingAlbum.tracks.length;
-          handlePlayAlbum(playingAlbum, next);
+          handlePlayAlbum(playingAlbum, next, { dockToEasel: false });
         }}
         onNextTrack={() => {
           if (!playingAlbum) return;
@@ -966,13 +1327,17 @@ export function App() {
             playbackMode === 'shuffle' && playingAlbum.tracks.length > 1
               ? Math.floor(Math.random() * playingAlbum.tracks.length)
               : (playingTrackIdx + 1) % playingAlbum.tracks.length;
-          handlePlayAlbum(playingAlbum, next);
+          handlePlayAlbum(playingAlbum, next, { dockToEasel: false });
         }}
         onCyclePlaybackMode={() => {
           const idx = PLAYBACK_MODES.indexOf(playbackMode);
           setPlaybackMode(PLAYBACK_MODES[(idx + 1) % PLAYBACK_MODES.length]);
         }}
-        onToggleLyrics={() => setShowLyrics((v) => !v)}
+        onCycleLyricMode={() => {
+          const idx = LYRIC_MODES.indexOf(lyricMode);
+          setLyricMode(LYRIC_MODES[(idx + 1) % LYRIC_MODES.length]);
+        }}
+        onToggleDesktopLyrics={isDesktop ? () => void handleToggleDesktopLyrics() : undefined}
         onSeek={(p) => audioRef.current?.seek(p)}
         onChangeVolume={(v) => {
           setVolume(v);
@@ -984,6 +1349,7 @@ export function App() {
           audioRef.current?.setCrackleEnabled(next);
         }}
         onFocusTurntable={() => {
+          if (lyricMode === 'stage') setLyricMode('subtitle');
           engineRef.current?.flyToPreset('turntable');
         }}
       />
@@ -1031,14 +1397,13 @@ export function App() {
             onToggleBloom={handleToggleBloom}
             dustCoverOpen={dustCoverOpen}
             onToggleDustCover={handleToggleDustCover}
-            videoSpeed={videoSpeed}
-            onToggleVideoSpeed={handleToggleVideoSpeed}
           />
           <button
             type="button"
             className="hint-chip share-poster-chip"
             onClick={() => {
               setSceneStudioOpen(false);
+              if (lyricMode === 'stage') setLyricMode('subtitle');
               engineRef.current?.selectAlbum(null);
               setPosterOpen(true);
             }}
@@ -1092,11 +1457,10 @@ export function App() {
           engineRef.current?.setSearchMatches(null);
         }}
         onSelectShelfAlbum={(album) => {
-          engineRef.current?.selectAlbum(album.id);
+          handleLocateAlbum(album);
         }}
         onPlayShelfAlbum={(album) => {
-          engineRef.current?.selectAlbum(album.id);
-          handlePlayAlbum(album, 0);
+          handlePlayAlbum(album, 0, { dockToEasel: true });
         }}
         onShelfHighlightChange={(ids) => {
           engineRef.current?.setSearchMatches(ids);

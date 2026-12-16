@@ -835,7 +835,7 @@ export class ShelfEnvironmentBuilder {
     const ampBadge = new THREE.Mesh(
       new THREE.BoxGeometry(0.28, 0.022, 0.004),
       new THREE.MeshStandardMaterial({
-        map: createPlaqueTexture('AURALIS MODEL-88'),
+        map: createPlaqueTexture('VINYLFM MODEL-88'),
         metalness: 0.78,
         roughness: 0.24,
       })
@@ -1159,12 +1159,12 @@ export class ShelfEnvironmentBuilder {
     this.windowDiorama?.setCustomTint(tintHex);
   }
 
-  public setVideoPlaybackRate(rate: number): void {
-    this.windowDiorama?.setVideoPlaybackRate(rate);
-  }
-
   public getWindowVideoDebug() {
     return this.windowDiorama?.getActiveVideoDebug() ?? null;
+  }
+
+  public resumeActiveVideo(): void {
+    this.windowDiorama?.resumeActiveVideo();
   }
 
   public setAmbiance(mode: RoomAmbianceMode): void {

@@ -43,13 +43,24 @@ export async function loadStoredAlbums(): Promise<AlbumRecord[]> {
           // Auto-migrate legacy synthetic demo records ('curated-*') to real verified albums while preserving user albums
           const userAdded = rows.filter((r) => !r.id.startsWith('curated-'));
           const hasLegacyOnly = rows.some((r) => r.id.startsWith('curated-'));
+          const sortByOrder = (a: AlbumRecord, b: AlbumRecord) => {
+            const aPin = a.pinned ? 0 : 1;
+            const bPin = b.pinned ? 0 : 1;
+            if (aPin !== bPin) return aPin - bPin;
+            if (typeof a.sortOrder === 'number' && typeof b.sortOrder === 'number') {
+              return a.sortOrder - b.sortOrder;
+            }
+            if (typeof a.sortOrder === 'number') return -1;
+            if (typeof b.sortOrder === 'number') return 1;
+            return b.createdAt - a.createdAt;
+          };
           if (hasLegacyOnly) {
             const merged = [...userAdded, ...CURATED_ALBUMS];
-            merged.sort((a, b) => b.createdAt - a.createdAt);
+            merged.sort(sortByOrder);
             resolve(merged);
             return;
           }
-          rows.sort((a, b) => b.createdAt - a.createdAt);
+          rows.sort(sortByOrder);
           resolve(rows);
         }
       };
@@ -67,10 +78,11 @@ export async function saveAllAlbums(albums: AlbumRecord[]): Promise<void> {
       const tx = db.transaction(STORE_ALBUMS, 'readwrite');
       const store = tx.objectStore(STORE_ALBUMS);
       store.clear();
-      for (const album of albums) {
+      albums.forEach((album, idx) => {
         // Strip transient blob: audio URLs while preserving NetEase IDs & HTTPS preview URLs
         const sanitized: AlbumRecord = {
           ...album,
+          sortOrder: idx,
           audioUrl: album.audioUrl?.startsWith('blob:') ? undefined : album.audioUrl,
           tracks: album.tracks.map((t) => ({
             ...t,
@@ -78,7 +90,7 @@ export async function saveAllAlbums(albums: AlbumRecord[]): Promise<void> {
           })),
         };
         store.put(sanitized);
-      }
+      });
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });

@@ -1,6 +1,8 @@
 import type { AlbumRecord, AmbientMixerLevels, LyricLine, TrackItem } from '../types/album';
 import { fetchNeteaseLyrics, resolveNeteaseSongUrl } from '../services/neteaseService';
 import { fetchQqLyrics, resolveQqSongUrl } from '../services/qqMusicService';
+import { fetchLrclibLyrics } from '../services/lrclibService';
+import { parseSyncedLyrics } from './lyricsParser';
 
 export type StreamSourceKind = 'netease' | 'qqmusic' | 'spotify' | 'local' | 'preview' | 'synth';
 
@@ -580,6 +582,24 @@ export class VinylAudioEngine {
 
     if (seq !== this.playRequestSeq) return;
 
+    // 1. Instant local .lrc parsing if dropped with local audio folder
+    if (this.lyrics.length === 0 && track?.lrcText) {
+      this.lyrics = parseSyncedLyrics(track.lrcText);
+    }
+
+    // 2. Non-blocking LRCLIB synced lyrics fallback for all curated / iTunes / Spotify / local tracks!
+    if (this.lyrics.length === 0) {
+      const targetTitle = track?.title || album.title;
+      const targetArtist = track?.artist || album.artist;
+      void fetchLrclibLyrics(targetTitle, targetArtist, album.title, track?.durationMs ? track.durationMs / 1000 : undefined).then(
+        (fallbackLines) => {
+          if (seq !== this.playRequestSeq || this.lyrics.length > 0 || fallbackLines.length === 0) return;
+          this.lyrics = fallbackLines;
+          this.emitSnapshot();
+        }
+      );
+    }
+
     this.loading = false;
     this.isPlaying = true;
     this.playNeedleDropClick();
@@ -637,6 +657,16 @@ export class VinylAudioEngine {
       this.audioEl.currentTime = p * this.audioEl.duration;
     } else {
       this.synthElapsed = p * this.synthDuration;
+    }
+    this.emitSnapshot();
+  }
+
+  public seekToTime(seconds: number): void {
+    const sec = Math.max(0, seconds);
+    if (!this.isSynthesized && Number.isFinite(this.audioEl.duration) && this.audioEl.duration > 0) {
+      this.audioEl.currentTime = Math.min(this.audioEl.duration - 0.1, sec);
+    } else {
+      this.synthElapsed = Math.min(this.synthDuration - 0.1, sec);
     }
     this.emitSnapshot();
   }

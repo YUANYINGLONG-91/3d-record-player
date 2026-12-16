@@ -433,10 +433,12 @@ async function handleQq(req, res, reqUrl) {
       );
       const data = await r.json();
       const cd = data?.cdlist?.[0];
-      const tracks = (cd?.songlist ?? []).slice(0, 45).map((s, idx) => ({
+      const tracks = (cd?.songlist ?? []).slice(0, 120).map((s, idx) => ({
         number: idx + 1,
         title: s.songname || `Track ${idx + 1}`,
         artist: (s.singer || []).map((x) => x.name).join(', '),
+        albumName: s.albumname || undefined,
+        coverUrl: qqAlbumPic(s.albummid) || undefined,
         duration: `${Math.floor((s.interval || 210) / 60)}:${String((s.interval || 210) % 60).padStart(2, '0')}`,
         durationMs: (s.interval || 210) * 1000,
         qqSongMid: s.songmid,
@@ -461,10 +463,13 @@ async function handleQq(req, res, reqUrl) {
       );
       const data = await r.json();
       const list = data?.data?.list ?? [];
+      const albumCover = qqAlbumPic(mid) || undefined;
       const tracks = list.map((s, idx) => ({
         number: idx + 1,
         title: s.songname || `Track ${idx + 1}`,
         artist: (s.singer || []).map((x) => x.name).join(', '),
+        albumName: data?.data?.name || undefined,
+        coverUrl: albumCover,
         duration: `${Math.floor((s.interval || 210) / 60)}:${String((s.interval || 210) % 60).padStart(2, '0')}`,
         durationMs: (s.interval || 210) * 1000,
         qqSongMid: s.songmid,
@@ -679,7 +684,7 @@ export async function handleMusicBridgeRequest(req, res, next, opts = { desktop:
       upstream.searchParams.set('entity', 'song');
       upstream.searchParams.set('limit', String(limit));
       const response = await fetch(upstream.toString(), {
-        headers: { 'User-Agent': 'Auralis3DPlayer/2.0' },
+        headers: { 'User-Agent': 'VinylFM/4.0' },
         signal: AbortSignal.timeout(8000),
       });
       if (!response.ok) throw new Error(`iTunes HTTP ${response.status}`);
@@ -706,7 +711,7 @@ export async function handleMusicBridgeRequest(req, res, next, opts = { desktop:
       upstream.searchParams.set('lang', 'en_us');
 
       const response = await fetch(upstream.toString(), {
-        headers: { 'User-Agent': 'Auralis3DPlayer/2.0' },
+        headers: { 'User-Agent': 'VinylFM/4.0' },
         signal: AbortSignal.timeout(8000),
       });
       if (!response.ok) throw new Error(`iTunes HTTP ${response.status}`);
@@ -718,7 +723,7 @@ export async function handleMusicBridgeRequest(req, res, next, opts = { desktop:
         mbUrl.searchParams.set('limit', String(limit));
         mbUrl.searchParams.set('fmt', 'json');
         const mbRes = await fetch(mbUrl.toString(), {
-          headers: { 'User-Agent': 'Auralis3DPlayer/2.0 (https://localhost)' },
+          headers: { 'User-Agent': 'VinylFM/4.0 (https://github.com/YUANYINGLONG-91/VinylFM)' },
           signal: AbortSignal.timeout(8000),
         });
         if (!mbRes.ok) throw new Error(`MusicBrainz HTTP ${mbRes.status}`);
@@ -751,7 +756,7 @@ export async function handleMusicBridgeRequest(req, res, next, opts = { desktop:
       upstream.searchParams.set('id', id);
       upstream.searchParams.set('entity', 'song');
       const response = await fetch(upstream.toString(), {
-        headers: { 'User-Agent': 'Auralis3DPlayer/2.0' },
+        headers: { 'User-Agent': 'VinylFM/4.0' },
         signal: AbortSignal.timeout(8000),
       });
       if (!response.ok) throw new Error(`iTunes lookup HTTP ${response.status}`);

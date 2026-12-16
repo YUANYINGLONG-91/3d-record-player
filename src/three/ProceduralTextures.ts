@@ -585,7 +585,7 @@ export async function buildAlbumTextures(album: AlbumRecord): Promise<AlbumTextu
   l.fillStyle = P.textOnPrimary;
   l.globalAlpha = 0.8;
   drawArcText(l, `${album.label.toUpperCase()}  ·  ${album.catalogNo}  ·  STEREO`, c, c, 456, Math.PI / 2, true);
-  drawArcText(l, `℗ ${album.year}  ·  MADE FOR AURALIS 3D  ·  ALL RIGHTS RESERVED`, c, c, 456, -Math.PI / 2, false);
+  drawArcText(l, `℗ ${album.year}  ·  MADE FOR VINYLFM 3D  ·  ALL RIGHTS RESERVED`, c, c, 456, -Math.PI / 2, false);
   l.globalAlpha = 1;
 
   const finish = getJacketFinishParams(album.jacketFinish);
@@ -597,4 +597,161 @@ export async function buildAlbumTextures(album: AlbumRecord): Promise<AlbumTextu
     jacketRoughness: finish.roughness,
     jacketClearcoat: finish.clearcoat,
   };
+}
+
+export interface NowPlayingTexturesBundle {
+  frontTexture: THREE.CanvasTexture;
+  labelTexture: THREE.CanvasTexture;
+  palette: AlbumPalette;
+}
+
+const nowPlayingTexCache = new Map<string, NowPlayingTexturesBundle>();
+const MAX_NOW_PLAYING_CACHE = 24;
+
+/**
+ * Builds (and caches) a print-realistic front sleeve texture + circular vinyl center label
+ * for the CURRENTLY PLAYING TRACK (so playlists dynamically display each song's own real cover art!).
+ */
+export async function buildNowPlayingTrackTextures(
+  coverUrl: string,
+  trackTitle: string,
+  trackArtist: string,
+  album: AlbumRecord
+): Promise<NowPlayingTexturesBundle> {
+  const cacheKey = `${coverUrl}|${trackTitle}|${trackArtist}`;
+  const cached = nowPlayingTexCache.get(cacheKey);
+  if (cached) {
+    // Refresh LRU order
+    nowPlayingTexCache.delete(cacheKey);
+    nowPlayingTexCache.set(cacheKey, cached);
+    return cached;
+  }
+
+  const img = coverUrl ? await loadSafeImage(coverUrl) : null;
+  const P = img ? extractPaletteFromImage(img) : album.palette;
+
+  // Front sleeve (1024²) with matching vinyl ring wear & spine crease
+  const [fCanvas, f] = makeCanvas(1024, 1024);
+  if (img) {
+    f.drawImage(img, 0, 0, 1024, 1024);
+  } else {
+    const grad = f.createLinearGradient(0, 0, 1024, 1024);
+    grad.addColorStop(0, P.primary);
+    grad.addColorStop(1, P.secondary);
+    f.fillStyle = grad;
+    f.fillRect(0, 0, 1024, 1024);
+    f.fillStyle = P.textOnPrimary;
+    fitFont(f, trackTitle || album.title, 'bold {px}px Georgia, serif', 58, 860);
+    f.fillText(trackTitle || album.title, 80, 760);
+    f.fillStyle = P.accent;
+    f.font = '600 30px system-ui, sans-serif';
+    f.fillText(trackArtist || album.artist, 80, 820, 864);
+  }
+
+  f.save();
+  f.globalCompositeOperation = 'soft-light';
+  f.strokeStyle = 'rgba(255,255,255,0.12)';
+  f.lineWidth = 22;
+  f.filter = 'blur(12px)';
+  f.beginPath();
+  f.arc(512, 512, 486, 0, Math.PI * 2);
+  f.stroke();
+  f.restore();
+
+  const edgeShade = f.createRadialGradient(512, 512, 380, 512, 512, 760);
+  edgeShade.addColorStop(0, 'rgba(0,0,0,0)');
+  edgeShade.addColorStop(1, 'rgba(0,0,0,0.16)');
+  f.fillStyle = edgeShade;
+  f.fillRect(0, 0, 1024, 1024);
+
+  const crease = f.createLinearGradient(0, 0, 30, 0);
+  crease.addColorStop(0, 'rgba(255,255,255,0.14)');
+  crease.addColorStop(0.4, 'rgba(0,0,0,0.14)');
+  crease.addColorStop(1, 'rgba(0,0,0,0)');
+  f.fillStyle = crease;
+  f.fillRect(0, 0, 30, 1024);
+
+  // Circular vinyl centre label (1024²) displaying the song's cover art & title
+  const L = 1024;
+  const c = L / 2;
+  const [lCanvas, l] = makeCanvas(L, L);
+  const lg = l.createRadialGradient(c, c, 20, c, c, c);
+  lg.addColorStop(0, P.primary);
+  lg.addColorStop(1, P.secondary);
+  l.fillStyle = lg;
+  l.fillRect(0, 0, L, L);
+
+  if (img) {
+    l.save();
+    l.globalAlpha = 0.42;
+    l.drawImage(img, 0, 0, L, L);
+    l.restore();
+    // Soft radial vignette so center typography pops cleanly over artwork
+    const vg = l.createRadialGradient(c, c, 100, c, c, c);
+    vg.addColorStop(0, 'rgba(10,10,12,0.34)');
+    vg.addColorStop(0.75, 'rgba(10,10,12,0.48)');
+    vg.addColorStop(1, 'rgba(10,10,12,0.72)');
+    l.fillStyle = vg;
+    l.fillRect(0, 0, L, L);
+  }
+
+  l.strokeStyle = P.accent;
+  l.lineWidth = 10;
+  l.beginPath();
+  l.arc(c, c, 478, 0, Math.PI * 2);
+  l.stroke();
+  l.lineWidth = 3;
+  l.beginPath();
+  l.arc(c, c, 438, 0, Math.PI * 2);
+  l.stroke();
+
+  l.fillStyle = P.accent;
+  l.fillRect(56, c - 34, L - 112, 68);
+
+  l.fillStyle = 'rgba(0,0,0,0.28)';
+  l.beginPath();
+  l.arc(c, c, 46, 0, Math.PI * 2);
+  l.fill();
+
+  l.textAlign = 'center';
+  l.textBaseline = 'alphabetic';
+  l.fillStyle = '#ffffff';
+  fitFont(l, trackTitle || album.title, 'bold {px}px Georgia, "PingFang SC", serif', 52, 600);
+  l.fillText(trackTitle || album.title, c, 274);
+  l.font = '600 32px system-ui, "PingFang SC", sans-serif';
+  l.fillStyle = 'rgba(255,255,255,0.88)';
+  l.fillText((trackArtist || album.artist).toUpperCase(), c, 330, 560);
+
+  l.fillStyle = '#141210';
+  l.font = 'bold 30px ui-monospace, monospace';
+  l.textBaseline = 'middle';
+  l.fillText('SIDE A', 250, c + 2);
+  l.fillText('33⅓', 774, c + 2);
+
+  l.textBaseline = 'alphabetic';
+  l.fillStyle = 'rgba(255,255,255,0.86)';
+  l.font = '600 28px system-ui, "PingFang SC", sans-serif';
+  l.fillText(album.title, c, 675, 560);
+  l.font = 'bold 22px ui-monospace, monospace';
+  l.fillStyle = 'rgba(255,255,255,0.72)';
+  drawArcText(l, `${album.label.toUpperCase()}  ·  ${album.catalogNo}  ·  STEREO`, c, c, 456, Math.PI / 2, true);
+  drawArcText(l, `℗ ${album.year}  ·  MADE FOR VINYLFM 3D  ·  NOW SPINNING`, c, c, 456, -Math.PI / 2, false);
+
+  const bundle: NowPlayingTexturesBundle = {
+    frontTexture: toTexture(fCanvas, true),
+    labelTexture: toTexture(lCanvas, true),
+    palette: P,
+  };
+
+  if (nowPlayingTexCache.size >= MAX_NOW_PLAYING_CACHE) {
+    const oldestKey = nowPlayingTexCache.keys().next().value;
+    if (oldestKey) {
+      const evicted = nowPlayingTexCache.get(oldestKey);
+      nowPlayingTexCache.delete(oldestKey);
+      evicted?.frontTexture.dispose();
+      evicted?.labelTexture.dispose();
+    }
+  }
+  nowPlayingTexCache.set(cacheKey, bundle);
+  return bundle;
 }

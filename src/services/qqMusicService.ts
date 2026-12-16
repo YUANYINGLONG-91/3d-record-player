@@ -57,7 +57,7 @@ export function setQqCookie(cookie: string): void {
 
 async function qqFetch<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
   const base = getQqApiBase();
-  if (!base) throw new Error('QQ Music requires the AURALIS Desktop App');
+  if (!base) throw new Error('QQ Music requires the VinylFM Desktop App');
 
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
@@ -139,15 +139,38 @@ async function cacheCover(rawUrl: string): Promise<{ coverUrl: string; palette: 
   const img = await loadSafeImage(rawUrl);
   if (!img) return { coverUrl: rawUrl, palette: fallbackPalette };
   const palette = extractPaletteFromImage(img);
-  try {
-    const c = document.createElement('canvas');
-    c.width = 800;
-    c.height = 800;
-    c.getContext('2d')!.drawImage(img, 0, 0, 800, 800);
-    return { coverUrl: c.toDataURL('image/jpeg', 0.88), palette };
-  } catch {
-    return { coverUrl: rawUrl, palette };
-  }
+  return { coverUrl: rawUrl, palette };
+}
+
+export async function fetchQqPlaylistTracks(playlistId: string): Promise<TrackItem[]> {
+  const trRes = await qqFetch<{ tracks: TrackItem[] }>('/playlist/tracks', { id: playlistId });
+  return trRes.tracks ?? [];
+}
+
+export function buildStubAlbumFromQqPlaylist(
+  pl: QQPlaylistSummary,
+  vinylFinish: VinylFinish = 'mint-cream'
+): AlbumRecord {
+  return {
+    id: `qq-pl-${pl.id}`,
+    title: pl.name,
+    artist: pl.creator || 'QQ Music Playlist',
+    year: String(new Date().getFullYear()),
+    genre: 'QQ Music Playlist',
+    label: 'QQ Music',
+    catalogNo: `QQ-${pl.id.slice(-4)}`,
+    coverUrl: pl.coverUrl,
+    vinylFinish,
+    jacketFinish: 'semi-gloss',
+    palette: { primary: '#162820', secondary: '#0c1813', accent: '#31c27c', textOnPrimary: '#f2faf5' },
+    tracks: [{ number: 1, title: pl.name, duration: '—' }],
+    source: 'qq-playlist',
+    qqId: pl.id,
+    trackCount: pl.trackCount,
+    tracksLoaded: false,
+    notes: `Synced from QQ Music (${pl.trackCount} tracks).`,
+    createdAt: Date.now(),
+  };
 }
 
 export async function buildAlbumFromQqPlaylist(
@@ -174,6 +197,8 @@ export async function buildAlbumFromQqPlaylist(
     tracks: tracks.length > 0 ? tracks : [{ number: 1, title: pl.name, duration: '4:00' }],
     source: 'qq-playlist',
     qqId: pl.id,
+    trackCount: Math.max(pl.trackCount || 0, tracks.length),
+    tracksLoaded: true,
     notes: `Synced from QQ Music (${tracks.length} tracks).`,
     createdAt: Date.now(),
   };

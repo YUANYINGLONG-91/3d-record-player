@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, session, shell, Tray } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, session, shell, Tray } from 'electron';
 import { handleMusicBridgeRequest } from './services/musicServer.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -27,16 +27,24 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
+  '.flac': 'audio/flac',
+  '.ogg': 'audio/ogg',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
 };
 
 let mainWindow = null;
+let lyricsWindow = null;
+let lyricsClickThroughLocked = false;
+let lastLyricsPayload = null;
 let appTray = null;
 let isQuitting = false;
 let localServer = null;
 let localApiBase = `http://127.0.0.1:${PREFERRED_PORT}`;
 let pendingSpotifyResolve = null;
 
-function serveStaticDist(reqUrl, res) {
+function serveStaticDist(req, reqUrl, res) {
   let relPath = decodeURIComponent(reqUrl.pathname || '/');
   if (relPath === '/') relPath = '/index.html';
 
@@ -60,9 +68,31 @@ function serveStaticDist(reqUrl, res) {
   }
 
   const ext = path.extname(targetFile).toLowerCase();
+  const mime = MIME_TYPES[ext] || 'application/octet-stream';
+  const stat = fs.statSync(targetFile);
+  const rangeHeader = req.headers?.range;
+
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('Content-Type', mime);
+
+  if (rangeHeader && stat.size > 0) {
+    const match = /bytes=(\d*)-(\d*)/.exec(rangeHeader);
+    if (match) {
+      const start = match[1] ? Number(match[1]) : 0;
+      const end = match[2] ? Math.min(stat.size - 1, Number(match[2])) : stat.size - 1;
+      if (start <= end && start < stat.size) {
+        res.statusCode = 206;
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${stat.size}`);
+        res.setHeader('Content-Length', String(end - start + 1));
+        fs.createReadStream(targetFile, { start, end }).pipe(res);
+        return;
+      }
+    }
+  }
+
   res.statusCode = 200;
-  res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
-  res.end(fs.readFileSync(targetFile));
+  res.setHeader('Content-Length', String(stat.size));
+  fs.createReadStream(targetFile).pipe(res);
 }
 
 function handleSpotifyCallback(reqUrl, res) {
@@ -86,7 +116,7 @@ function handleSpotifyCallback(reqUrl, res) {
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>AURALIS — Spotify Connected</title>
+<title>VinylFM — Spotify Connected</title>
 <style>
   body { margin:0; min-height:100vh; display:grid; place-items:center; background:#0e0c0a; color:#f4efe6; font-family:system-ui,sans-serif; }
   .card { padding:28px 34px; border-radius:18px; background:#191512; border:1px solid rgba(224,159,62,0.35); text-align:center; max-width:420px; }
@@ -97,7 +127,7 @@ function handleSpotifyCallback(reqUrl, res) {
 <body>
   <div class="card">
     <h2>${error ? 'Spotify Sign-In Cancelled' : 'Spotify Connected'}</h2>
-    <p>${error ? `Spotify returned: ${error}` : 'Authorization succeeded. You may close this browser tab and return to AURALIS 3D Record Player.'}</p>
+    <p>${error ? `Spotify returned: ${error}` : 'Authorization succeeded. You may close this browser tab and return to VinylFM.'}</p>
   </div>
   <script>setTimeout(() => window.close(), 1600);</script>
 </body>
@@ -117,7 +147,7 @@ function startEmbeddedServer() {
         const handled = await handleMusicBridgeRequest(req, res, undefined, { desktop: true });
         if (handled) return;
 
-        serveStaticDist(reqUrl, res);
+        serveStaticDist(req, reqUrl, res);
       } catch (err) {
         if (!res.headersSent) {
           res.statusCode = 500;
@@ -157,7 +187,7 @@ function createMainWindow() {
     minHeight: 700,
     frame: false,
     backgroundColor: '#0e0c0a',
-    title: 'AURALIS — 3D Record Player',
+    title: 'VinylFM — 3D Vinyl Listening Room',
     icon: path.join(APP_ROOT, 'build', 'icon.ico'),
     show: false,
     webPreferences: {
@@ -204,6 +234,133 @@ function sendMediaAction(action) {
   }
 }
 
+function notifyDesktopLyricsState(open) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('auralis:desktop-lyrics-state', open);
+  }
+}
+
+function setDesktopLyricsLock(locked) {
+  lyricsClickThroughLocked = Boolean(locked);
+  if (lyricsWindow && !lyricsWindow.isDestroyed()) {
+    lyricsWindow.setIgnoreMouseEvents(lyricsClickThroughLocked, { forward: true });
+    lyricsWindow.webContents.send('auralis:desktop-lyrics-lock', lyricsClickThroughLocked);
+  }
+  refreshTrayMenu();
+}
+
+function openDesktopLyricsWindow() {
+  if (lyricsWindow && !lyricsWindow.isDestroyed()) {
+    lyricsWindow.showInactive();
+    notifyDesktopLyricsState(true);
+    return true;
+  }
+
+  const area = screen.getPrimaryDisplay().workArea;
+  const winW = Math.min(820, Math.max(540, Math.round(area.width * 0.52)));
+  const winH = 128;
+  const x = Math.round(area.x + (area.width - winW) / 2);
+  const y = Math.round(area.y + area.height - winH - 28);
+
+  lyricsWindow = new BrowserWindow({
+    width: winW,
+    height: winH,
+    x,
+    y,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: true,
+    hasShadow: false,
+    focusable: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'lyrics-preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+
+  lyricsWindow.setAlwaysOnTop(true, 'screen-saver');
+  lyricsClickThroughLocked = false;
+
+  void lyricsWindow.loadFile(path.join(__dirname, 'desktop-lyrics.html'));
+  lyricsWindow.webContents.on('did-finish-load', () => {
+    if (lastLyricsPayload && lyricsWindow && !lyricsWindow.isDestroyed()) {
+      lyricsWindow.webContents.send('auralis:desktop-lyrics-data', lastLyricsPayload);
+    }
+  });
+  lyricsWindow.on('closed', () => {
+    lyricsWindow = null;
+    lyricsClickThroughLocked = false;
+    notifyDesktopLyricsState(false);
+    refreshTrayMenu();
+  });
+
+  notifyDesktopLyricsState(true);
+  refreshTrayMenu();
+  return true;
+}
+
+function closeDesktopLyricsWindow() {
+  if (lyricsWindow && !lyricsWindow.isDestroyed()) {
+    lyricsWindow.close();
+    lyricsWindow = null;
+  }
+  lyricsClickThroughLocked = false;
+  notifyDesktopLyricsState(false);
+  refreshTrayMenu();
+  return false;
+}
+
+function toggleDesktopLyricsWindow() {
+  if (lyricsWindow && !lyricsWindow.isDestroyed()) {
+    return closeDesktopLyricsWindow();
+  }
+  return openDesktopLyricsWindow();
+}
+
+function refreshTrayMenu() {
+  if (!appTray) return;
+  const lyricsOpen = Boolean(lyricsWindow && !lyricsWindow.isDestroyed());
+  appTray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: 'Show VinylFM',
+        click: () => {
+          if (!mainWindow) createMainWindow();
+          mainWindow?.show();
+          mainWindow?.focus();
+        },
+      },
+      { type: 'separator' },
+      { label: 'Play / Pause', click: () => sendMediaAction('toggle-play') },
+      { label: 'Previous Track', click: () => sendMediaAction('prev') },
+      { label: 'Next Track', click: () => sendMediaAction('next') },
+      { type: 'separator' },
+      {
+        label: lyricsOpen ? 'Hide Desktop Lyrics' : 'Show Desktop Lyrics',
+        click: () => toggleDesktopLyricsWindow(),
+      },
+      {
+        label: lyricsClickThroughLocked ? 'Unlock Desktop Lyrics' : 'Lock Desktop Lyrics Click-Through',
+        enabled: lyricsOpen,
+        click: () => setDesktopLyricsLock(!lyricsClickThroughLocked),
+      },
+      { type: 'separator' },
+      {
+        label: 'Quit VinylFM',
+        click: () => {
+          isQuitting = true;
+          closeDesktopLyricsWindow();
+          app.quit();
+        },
+      },
+    ])
+  );
+}
+
 function setupSystemTrayAndMediaKeys() {
   const iconPng = path.join(APP_ROOT, 'build', 'icon.png');
   const iconIco = path.join(APP_ROOT, 'build', 'icon.ico');
@@ -212,31 +369,8 @@ function setupSystemTrayAndMediaKeys() {
   if (fs.existsSync(iconPath)) {
     const img = nativeImage.createFromPath(iconPath).resize({ width: 20, height: 20 });
     appTray = new Tray(img);
-    appTray.setToolTip('AURALIS — 3D Record Player');
-    appTray.setContextMenu(
-      Menu.buildFromTemplate([
-        {
-          label: 'Show AURALIS 3D',
-          click: () => {
-            if (!mainWindow) createMainWindow();
-            mainWindow?.show();
-            mainWindow?.focus();
-          },
-        },
-        { type: 'separator' },
-        { label: 'Play / Pause', click: () => sendMediaAction('toggle-play') },
-        { label: 'Previous Track', click: () => sendMediaAction('prev') },
-        { label: 'Next Track', click: () => sendMediaAction('next') },
-        { type: 'separator' },
-        {
-          label: 'Quit AURALIS',
-          click: () => {
-            isQuitting = true;
-            app.quit();
-          },
-        },
-      ])
-    );
+    appTray.setToolTip('VinylFM — 3D Vinyl Listening Room');
+    refreshTrayMenu();
     appTray.on('click', () => {
       if (!mainWindow) {
         createMainWindow();
@@ -265,6 +399,18 @@ function registerIpcHandlers() {
     else mainWindow.maximize();
   });
   ipcMain.on('auralis:win-close', () => mainWindow?.close());
+
+  // Desktop Floating Transparent Lyrics IPC
+  ipcMain.handle('auralis:desktop-lyrics-toggle', () => toggleDesktopLyricsWindow());
+  ipcMain.on('auralis:desktop-lyrics-update', (_evt, payload) => {
+    lastLyricsPayload = payload;
+    if (lyricsWindow && !lyricsWindow.isDestroyed()) {
+      lyricsWindow.webContents.send('auralis:desktop-lyrics-data', payload);
+    }
+  });
+  ipcMain.on('auralis:lyrics-toggle-lock', () => setDesktopLyricsLock(!lyricsClickThroughLocked));
+  ipcMain.on('auralis:lyrics-close', () => closeDesktopLyricsWindow());
+  ipcMain.on('auralis:lyrics-media-action', (_evt, action) => sendMediaAction(action));
 
   ipcMain.handle('auralis:spotify-auth', async (_evt, authUrl) => {
     if (pendingSpotifyResolve) {
@@ -362,26 +508,39 @@ async function runSmokeTest() {
     const ncmKey = await (await fetch(`${apiBase}/ncm/login/qr/key?timestamp=${Date.now()}`)).json();
     const qqQr = await (await fetch(`${apiBase}/qq/qr/create`)).json();
     const indexRes = await fetch(`${apiBase}/`);
+    const videoRangeRes = await fetch(`${apiBase}/scenes/malibu-sunset.mp4`, {
+      headers: { Range: 'bytes=0-1023' },
+    });
     console.log(
       JSON.stringify({
-        ok: Boolean(health?.ok && health?.desktop && ncmKey?.data?.unikey && qqQr?.qrImg && indexRes.ok),
+        ok: Boolean(
+          health?.ok &&
+            health?.desktop &&
+            ncmKey?.data?.unikey &&
+            qqQr?.qrImg &&
+            indexRes.ok &&
+            videoRangeRes.status === 206 &&
+            videoRangeRes.headers.get('content-type') === 'video/mp4'
+        ),
         apiBase,
         health,
         hasNcmKey: Boolean(ncmKey?.data?.unikey),
         hasQqQr: Boolean(qqQr?.qrImg?.startsWith('data:image/png')),
         indexStatus: indexRes.status,
+        videoRangeStatus: videoRangeRes.status,
+        videoMime: videoRangeRes.headers.get('content-type'),
       })
     );
     localServer?.close();
     app.exit(0);
   } catch (err) {
-    console.error('[AURALIS smoke-test failed]', err);
+    console.error('[VinylFM smoke-test failed]', err);
     localServer?.close();
     app.exit(1);
   }
 }
 
-app.setAppUserModelId('com.auralis.recordplayer');
+app.setAppUserModelId('com.vinylfm.desktop');
 
 app.whenReady().then(async () => {
   if (process.argv.includes('--smoke-test')) {
@@ -403,6 +562,7 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  closeDesktopLyricsWindow();
 });
 
 app.on('will-quit', () => {

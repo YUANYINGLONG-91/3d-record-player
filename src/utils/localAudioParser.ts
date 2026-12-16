@@ -249,13 +249,36 @@ export async function buildAlbumFromLocalAudioFiles(
     }
   }
 
-  const tracks: TrackItem[] = audioFiles.map((file, idx) => ({
-    number: idx + 1,
-    title: idx === 0 && firstMeta.title ? firstMeta.title : cleanTrackTitle(file.name) || `Track ${idx + 1}`,
-    artist: artistName,
-    duration: '—',
-    audioUrl: URL.createObjectURL(file),
-  }));
+  // Match sibling .lrc lyric files in the dropped folder by filename stem
+  const lrcFiles = files.filter((f) => /\.lrc$/i.test(f.name));
+  const lrcMap = new Map<string, string>();
+  for (const lf of lrcFiles) {
+    try {
+      const stem = lf.name.replace(/\.lrc$/i, '').trim().toLowerCase();
+      lrcMap.set(stem, await lf.text());
+    } catch {
+      // ignore unreadable .lrc
+    }
+  }
+
+  const tracks: TrackItem[] = await Promise.all(
+    audioFiles.map(async (file, idx) => {
+      const stem = file.name.replace(/\.[^.]+$/, '').trim().toLowerCase();
+      const cleaned = cleanTrackTitle(file.name);
+      const matchedLrc = lrcMap.get(stem) ?? lrcMap.get(cleaned.toLowerCase());
+      const meta = idx === 0 ? firstMeta : idx < 24 ? await parseEmbeddedAudioMeta(file) : {};
+      return {
+        number: idx + 1,
+        title: meta.title || cleaned || `Track ${idx + 1}`,
+        artist: meta.artist || artistName,
+        albumName: meta.album || albumTitle,
+        coverUrl: meta.coverDataUrl || undefined,
+        duration: '—',
+        audioUrl: URL.createObjectURL(file),
+        lrcText: matchedLrc,
+      };
+    })
+  );
 
   return {
     id: `local-folder-${Date.now().toString(36)}`,

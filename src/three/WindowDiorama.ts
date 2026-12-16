@@ -30,9 +30,9 @@ const BUILTIN_VIDEO_FILES: Record<BuiltinSceneId, string> = {
 };
 
 /**
- * Dual-Deck Seamless Crossfade Video Looper:
- * Uses two synchronized muted HTML5 <video> elements (A & B) playing at `playbackRate` (default 0.5x!).
- * 1.15s before the active deck hits the end of the clip, the standby deck starts smoothly from 0.0s
+ * Dual-Deck Seamless Crossfade Video Looper (Native 1.0x Speed):
+ * Uses two synchronized muted HTML5 <video> elements (A & B) playing at native 1.0x speed.
+ * 1.0s before the active deck hits the end of the clip, the standby deck starts smoothly from 0.0s
  * and the window shader crossfades A -> B -> A seamlessly with ZERO jump cut!
  */
 class SeamlessVideoDeck {
@@ -43,17 +43,16 @@ class SeamlessVideoDeck {
   public readonly texB: THREE.VideoTexture;
 
   private activeSlot: 'A' | 'B' = 'A';
-  private crossfadeDurationSec = 1.15;
-  private rate = 0.5;
+  private crossfadeDurationSec = 1.0;
   private running = false;
   private ready = false;
   private disposed = false;
+  private lastPlayAttemptMs = 0;
 
   public blendB = 0; // 0 = show texA, 1 = show texB
 
-  constructor(url: string, playbackRate = 0.5) {
+  constructor(url: string) {
     this.url = url;
-    this.rate = playbackRate;
     this.videoA = this.createVideoElement(url);
     this.videoB = this.createVideoElement(url);
 
@@ -62,12 +61,22 @@ class SeamlessVideoDeck {
 
     const markReady = () => {
       if (this.disposed) return;
-      if (this.videoA.readyState >= 2) {
+      if (this.videoA.readyState >= 2 || this.videoB.readyState >= 2) {
         this.ready = true;
       }
+      if (this.running) {
+        const active = this.activeSlot === 'A' ? this.videoA : this.videoB;
+        if (active.paused && !active.ended) {
+          active.playbackRate = 1.0;
+          void active.play().catch(() => {});
+        }
+      }
     };
-    this.videoA.addEventListener('loadeddata', markReady);
-    this.videoA.addEventListener('canplay', markReady);
+    for (const v of [this.videoA, this.videoB]) {
+      v.addEventListener('loadeddata', markReady);
+      v.addEventListener('canplay', markReady);
+      v.addEventListener('playing', markReady);
+    }
   }
 
   private createVideoElement(url: string): HTMLVideoElement {
@@ -79,8 +88,8 @@ class SeamlessVideoDeck {
     v.playsInline = true;
     v.preload = 'auto';
     v.loop = false;
-    v.playbackRate = this.rate;
-    v.defaultPlaybackRate = this.rate;
+    v.playbackRate = 1.0;
+    v.defaultPlaybackRate = 1.0;
     return v;
   }
 
@@ -95,22 +104,23 @@ class SeamlessVideoDeck {
   }
 
   public isReady(): boolean {
-    return this.ready && this.videoA.readyState >= 2;
+    const active = this.activeSlot === 'A' ? this.videoA : this.videoB;
+    return this.ready && (active.readyState >= 2 || this.videoA.readyState >= 2 || this.videoB.readyState >= 2);
   }
 
-  public setPlaybackRate(rate: number): void {
-    this.rate = Math.max(0.25, Math.min(2.0, rate));
-    this.videoA.playbackRate = this.rate;
-    this.videoB.playbackRate = this.rate;
+  public getCurrentTime(): number {
+    const active = this.activeSlot === 'A' ? this.videoA : this.videoB;
+    return Number.isFinite(active.currentTime) ? active.currentTime : 0;
   }
 
   public play(): void {
     if (this.disposed) return;
     this.running = true;
     const primary = this.activeSlot === 'A' ? this.videoA : this.videoB;
-    primary.playbackRate = this.rate;
+    primary.playbackRate = 1.0;
+    this.lastPlayAttemptMs = performance.now();
     void primary.play().catch(() => {
-      // Retried cleanly on user gesture if autoplay was initially blocked
+      // Retried cleanly on user gesture or throttled update if autoplay was initially blocked
     });
   }
 
@@ -131,8 +141,12 @@ class SeamlessVideoDeck {
     }
 
     if (active.paused && !active.ended) {
-      active.playbackRate = this.rate;
-      void active.play().catch(() => {});
+      const now = performance.now();
+      if (now - this.lastPlayAttemptMs > 600) {
+        this.lastPlayAttemptMs = now;
+        active.playbackRate = 1.0;
+        void active.play().catch(() => {});
+      }
     }
 
     const dur = active.duration;
@@ -141,7 +155,7 @@ class SeamlessVideoDeck {
       return;
     }
 
-    const fadeWin = Math.min(this.crossfadeDurationSec, dur * 0.28);
+    const fadeWin = Math.min(this.crossfadeDurationSec, dur * 0.25);
     const remaining = dur - active.currentTime;
 
     if (remaining <= fadeWin) {
@@ -152,7 +166,7 @@ class SeamlessVideoDeck {
         } catch {
           // ignore seek race
         }
-        standby.playbackRate = this.rate;
+        standby.playbackRate = 1.0;
         void standby.play().catch(() => {});
       }
 
@@ -390,7 +404,6 @@ export class WindowDiorama {
   private customTintHex = '#d4a373';
   private customRainOverlay = false;
 
-  private videoPlaybackRate = 0.5; // User's requested 0.5x dreamy slow-motion default!
   private baseUrl: string;
 
   private glassUniforms: {
@@ -605,7 +618,7 @@ export class WindowDiorama {
     let deck = this.videoDecks.get(sceneId);
     if (!deck) {
       const url = `${this.baseUrl}${BUILTIN_VIDEO_FILES[sceneId]}`;
-      deck = new SeamlessVideoDeck(url, this.videoPlaybackRate);
+      deck = new SeamlessVideoDeck(url);
       this.videoDecks.set(sceneId, deck);
     }
     return deck;
@@ -619,16 +632,6 @@ export class WindowDiorama {
     if (this.customImageTex) {
       this.customImageTex.dispose();
       this.customImageTex = null;
-    }
-  }
-
-  public setVideoPlaybackRate(rate: number): void {
-    this.videoPlaybackRate = rate;
-    for (const deck of this.videoDecks.values()) {
-      deck.setPlaybackRate(rate);
-    }
-    if (this.customDeck) {
-      this.customDeck.setPlaybackRate(rate);
     }
   }
 
@@ -646,7 +649,7 @@ export class WindowDiorama {
     this.customRainOverlay = Boolean(bg.rainOverlay);
 
     if (bg.mediaType === 'video') {
-      this.customDeck = new SeamlessVideoDeck(bg.url, this.videoPlaybackRate);
+      this.customDeck = new SeamlessVideoDeck(bg.url);
     } else {
       const loader = new THREE.TextureLoader();
       const tex = loader.load(bg.url, (loaded) => {
@@ -788,6 +791,7 @@ export class WindowDiorama {
     mode: RoomAmbianceMode;
     isVideoReady: boolean;
     playbackRate: number;
+    currentTime: number;
     deckBlend: number;
   } {
     const activeDeck =
@@ -795,9 +799,16 @@ export class WindowDiorama {
     return {
       mode: this.mode,
       isVideoReady: Boolean(activeDeck?.isReady()),
-      playbackRate: this.videoPlaybackRate,
+      playbackRate: 1.0,
+      currentTime: Number((activeDeck?.getCurrentTime() ?? 0).toFixed(2)),
       deckBlend: Number((activeDeck?.blendB ?? 0).toFixed(3)),
     };
+  }
+
+  public resumeActiveVideo(): void {
+    const activeDeck =
+      this.mode === 'custom' ? this.customDeck : this.videoDecks.get(this.mode) ?? null;
+    activeDeck?.play();
   }
 
   public update(dt: number, audioEnergy: number): void {

@@ -247,7 +247,7 @@ export async function fetchSpotifySavedAlbums(): Promise<SpotifyAlbumSummary[]> 
         artists?: Array<{ name: string }>;
       };
     }>;
-  }>('/me/albums?limit=30');
+  }>('/me/albums?limit=50');
   return (res.items ?? []).map(({ album }) => ({
     id: album.id,
     name: album.name,
@@ -283,6 +283,8 @@ export async function fetchSpotifyLikedTracksAlbum(
         number: idx + 1,
         title: t.name,
         artist: (t.artists ?? []).map((a) => a.name).join(', '),
+        albumName: t.album?.name || undefined,
+        coverUrl: t.album?.images?.[0]?.url || undefined,
         duration: fmtMs(t.duration_ms),
         durationMs: t.duration_ms,
         previewUrl: t.preview_url || undefined,
@@ -324,7 +326,7 @@ export async function fetchSpotifyPlaylists(): Promise<SpotifyPlaylistSummary[]>
       images?: Array<{ url: string }>;
       tracks?: { total?: number };
     }>;
-  }>('/me/playlists?limit=30');
+  }>('/me/playlists?limit=50');
   return (res.items ?? []).map((p) => ({
     id: p.id,
     name: p.name,
@@ -415,44 +417,127 @@ async function cacheSpotifyCover(url: string): Promise<{ coverUrl: string; palet
   const img = await loadSafeImage(url);
   if (!img) return { coverUrl: url, palette: fallback };
   const palette = extractPaletteFromImage(img);
-  try {
-    const c = document.createElement('canvas');
-    c.width = 800;
-    c.height = 800;
-    c.getContext('2d')!.drawImage(img, 0, 0, 800, 800);
-    return { coverUrl: c.toDataURL('image/jpeg', 0.88), palette };
-  } catch {
-    return { coverUrl: url, palette };
-  }
+  return { coverUrl: url, palette };
+}
+
+export async function fetchSpotifyAlbumTracks(
+  albumId: string,
+  coverUrl?: string,
+  albumName?: string
+): Promise<TrackItem[]> {
+  const trRes = await spotifyApi<{
+    items?: Array<{
+      id: string;
+      track_number?: number;
+      name: string;
+      duration_ms?: number;
+      preview_url?: string | null;
+      artists?: Array<{ name: string }>;
+    }>;
+  }>(`/albums/${albumId}/tracks?limit=50`);
+  return (trRes.items ?? []).map((t, i) => ({
+    number: t.track_number ?? i + 1,
+    title: t.name,
+    artist: (t.artists ?? []).map((a) => a.name).join(', '),
+    albumName,
+    coverUrl: coverUrl || undefined,
+    duration: fmtMs(t.duration_ms),
+    durationMs: t.duration_ms,
+    previewUrl: t.preview_url || undefined,
+    spotifyId: t.id,
+  }));
+}
+
+export async function fetchSpotifyPlaylistTracks(playlistId: string): Promise<TrackItem[]> {
+  const trRes = await spotifyApi<{
+    items?: Array<{
+      track?: {
+        id: string;
+        name: string;
+        duration_ms?: number;
+        preview_url?: string | null;
+        artists?: Array<{ name: string }>;
+        album?: { name?: string; images?: Array<{ url: string }> };
+      } | null;
+    }>;
+  }>(`/playlists/${playlistId}/tracks?limit=100`);
+
+  return (trRes.items ?? [])
+    .map((x) => x.track)
+    .filter((t): t is NonNullable<typeof t> => Boolean(t?.name))
+    .map((t, i) => ({
+      number: i + 1,
+      title: t.name,
+      artist: (t.artists ?? []).map((a) => a.name).join(', '),
+      albumName: t.album?.name || undefined,
+      coverUrl: t.album?.images?.[0]?.url || undefined,
+      duration: fmtMs(t.duration_ms),
+      durationMs: t.duration_ms,
+      previewUrl: t.preview_url || undefined,
+      spotifyId: t.id,
+    }));
+}
+
+export function buildStubAlbumFromSpotifyAlbum(
+  alb: SpotifyAlbumSummary,
+  vinylFinish: VinylFinish = 'black-180g'
+): AlbumRecord {
+  return {
+    id: `sp-alb-${alb.id}`,
+    title: alb.name,
+    artist: alb.artist,
+    year: alb.year,
+    genre: 'Spotify Album',
+    label: 'Spotify Library',
+    catalogNo: `SP-${alb.id.slice(-4).toUpperCase()}`,
+    coverUrl: alb.coverUrl,
+    vinylFinish,
+    jacketFinish: 'semi-gloss',
+    palette: { primary: '#142419', secondary: '#0a140d', accent: '#1db954', textOnPrimary: '#f2faf4' },
+    tracks: [{ number: 1, title: alb.name, duration: '—' }],
+    source: 'spotify-album',
+    spotifyId: alb.id,
+    trackCount: alb.totalTracks,
+    tracksLoaded: false,
+    notes: `Synced from Spotify (${alb.totalTracks} tracks).`,
+    createdAt: Date.now(),
+  };
+}
+
+export function buildStubAlbumFromSpotifyPlaylist(
+  pl: SpotifyPlaylistSummary,
+  vinylFinish: VinylFinish = 'mint-cream'
+): AlbumRecord {
+  return {
+    id: `sp-pl-${pl.id}`,
+    title: pl.name,
+    artist: pl.owner || 'Spotify Playlist',
+    year: String(new Date().getFullYear()),
+    genre: 'Spotify Playlist',
+    label: 'Spotify Library',
+    catalogNo: `SP-${pl.id.slice(-4).toUpperCase()}`,
+    coverUrl: pl.coverUrl,
+    vinylFinish,
+    jacketFinish: 'semi-gloss',
+    palette: { primary: '#142419', secondary: '#0a140d', accent: '#1db954', textOnPrimary: '#f2faf4' },
+    tracks: [{ number: 1, title: pl.name, duration: '—' }],
+    source: 'spotify-playlist',
+    spotifyId: pl.id,
+    trackCount: pl.totalTracks,
+    tracksLoaded: false,
+    notes: `Synced from Spotify (${pl.totalTracks} tracks).`,
+    createdAt: Date.now(),
+  };
 }
 
 export async function buildAlbumFromSpotifyAlbum(
   alb: SpotifyAlbumSummary,
   vinylFinish: VinylFinish = 'black-180g'
 ): Promise<AlbumRecord> {
-  const [trRes, media] = await Promise.all([
-    spotifyApi<{
-      items?: Array<{
-        id: string;
-        track_number?: number;
-        name: string;
-        duration_ms?: number;
-        preview_url?: string | null;
-        artists?: Array<{ name: string }>;
-      }>;
-    }>(`/albums/${alb.id}/tracks?limit=40`),
+  const [tracks, media] = await Promise.all([
+    fetchSpotifyAlbumTracks(alb.id, alb.coverUrl, alb.name),
     cacheSpotifyCover(alb.coverUrl),
   ]);
-
-  const tracks: TrackItem[] = (trRes.items ?? []).map((t, i) => ({
-    number: t.track_number ?? i + 1,
-    title: t.name,
-    artist: (t.artists ?? []).map((a) => a.name).join(', '),
-    duration: fmtMs(t.duration_ms),
-    durationMs: t.duration_ms,
-    previewUrl: t.preview_url || undefined,
-    spotifyId: t.id,
-  }));
 
   return {
     id: `sp-alb-${alb.id}`,
@@ -470,6 +555,8 @@ export async function buildAlbumFromSpotifyAlbum(
     audioUrl: tracks.find((t) => t.previewUrl)?.previewUrl,
     source: 'spotify-album',
     spotifyId: alb.id,
+    trackCount: Math.max(alb.totalTracks || 0, tracks.length),
+    tracksLoaded: true,
     notes: `Synced from Spotify (${tracks.length} tracks).`,
     createdAt: Date.now(),
   };
@@ -479,33 +566,10 @@ export async function buildAlbumFromSpotifyPlaylist(
   pl: SpotifyPlaylistSummary,
   vinylFinish: VinylFinish = 'mint-cream'
 ): Promise<AlbumRecord> {
-  const [trRes, media] = await Promise.all([
-    spotifyApi<{
-      items?: Array<{
-        track?: {
-          id: string;
-          name: string;
-          duration_ms?: number;
-          preview_url?: string | null;
-          artists?: Array<{ name: string }>;
-        } | null;
-      }>;
-    }>(`/playlists/${pl.id}/tracks?limit=40`),
+  const [tracks, media] = await Promise.all([
+    fetchSpotifyPlaylistTracks(pl.id),
     cacheSpotifyCover(pl.coverUrl),
   ]);
-
-  const tracks: TrackItem[] = (trRes.items ?? [])
-    .map((x) => x.track)
-    .filter((t): t is NonNullable<typeof t> => Boolean(t?.name))
-    .map((t, i) => ({
-      number: i + 1,
-      title: t.name,
-      artist: (t.artists ?? []).map((a) => a.name).join(', '),
-      duration: fmtMs(t.duration_ms),
-      durationMs: t.duration_ms,
-      previewUrl: t.preview_url || undefined,
-      spotifyId: t.id,
-    }));
 
   return {
     id: `sp-pl-${pl.id}`,
@@ -523,6 +587,8 @@ export async function buildAlbumFromSpotifyPlaylist(
     audioUrl: tracks.find((t) => t.previewUrl)?.previewUrl,
     source: 'spotify-playlist',
     spotifyId: pl.id,
+    trackCount: Math.max(pl.totalTracks || 0, tracks.length),
+    tracksLoaded: true,
     notes: `Synced from Spotify (${tracks.length} tracks).`,
     createdAt: Date.now(),
   };

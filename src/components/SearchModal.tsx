@@ -154,7 +154,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         }
       } else if (prov === 'netease') {
         if (!ncmReady) {
-          setErrorMsg('NetEase Search requires the AURALIS Desktop App or local dev server.');
+          setErrorMsg('NetEase Search requires the VinylFM Desktop App or local dev server.');
         } else {
           const res = await searchNeteaseCatalog(clean, mode);
           setNcmSongs(res.songs);
@@ -165,7 +165,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         }
       } else if (prov === 'qqmusic') {
         if (!qqReady) {
-          setErrorMsg('QQ Music Search requires the AURALIS Desktop App or local dev server.');
+          setErrorMsg('QQ Music Search requires the VinylFM Desktop App or local dev server.');
         } else {
           const res = await searchQqCatalog(clean, mode);
           setQqSongs(res.songs);

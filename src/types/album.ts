@@ -41,14 +41,29 @@ export type NeteaseQualityLevel = 'standard' | 'higher' | 'exhigh' | 'lossless' 
 
 export type MusicPlatformId = 'netease' | 'qqmusic' | 'spotify';
 
+export type LyricDisplayMode = 'off' | 'subtitle' | 'stage';
+
+export interface DesktopLyricPayload {
+  trackTitle: string;
+  artist: string;
+  line: string;
+  trans?: string;
+  nextLine?: string;
+  isPlaying: boolean;
+  progressInLine: number; // 0..1
+}
+
 export interface TrackItem {
   number: number;
   title: string;
   artist?: string;
+  albumName?: string;
+  coverUrl?: string;
   duration: string;
   durationMs?: number;
   previewUrl?: string;
   audioUrl?: string;
+  lrcText?: string;
   neteaseId?: number;
   qqSongMid?: string;
   spotifyId?: string;
@@ -91,6 +106,10 @@ export interface AlbumRecord {
   qqId?: string;
   spotifyId?: string;
   notes?: string;
+  pinned?: boolean;
+  sortOrder?: number;
+  trackCount?: number;
+  tracksLoaded?: boolean;
   createdAt: number;
 }
 
@@ -157,6 +176,9 @@ export interface AuralisDesktopBridge {
   openQqLoginWindow: () => Promise<{ cookie: string; profile?: QQUserProfile } | null>;
   openSpotifyAuth: (authUrl: string) => Promise<{ code?: string; error?: string }>;
   onMediaAction?: (cb: (action: 'toggle-play' | 'next' | 'prev') => void) => () => void;
+  toggleDesktopLyrics?: () => Promise<boolean>;
+  updateDesktopLyrics?: (payload: DesktopLyricPayload) => void;
+  onDesktopLyricsState?: (cb: (open: boolean) => void) => () => void;
   windowMinimize: () => void;
   windowMaximize: () => void;
   windowClose: () => void;

@@ -79,7 +79,7 @@ interface MusicAccountsModalProps {
   onClose: () => void;
 }
 
-const RELEASE_DOWNLOAD_URL = 'https://github.com/YUANYINGLONG-91/3d-record-player/releases/latest';
+const RELEASE_DOWNLOAD_URL = 'https://github.com/YUANYINGLONG-91/VinylFM/releases/latest';
 const FINISH_CYCLE: VinylFinish[] = ['black-180g', 'ruby-red', 'cobalt-blue', 'amber-gold', 'mint-cream', 'frosted-clear'];
 
 export const MusicAccountsModal: React.FC<MusicAccountsModalProps> = ({

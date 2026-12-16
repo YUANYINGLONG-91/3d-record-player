@@ -13,6 +13,13 @@ contextBridge.exposeInMainWorld('auralisDesktop', {
     ipcRenderer.on('auralis:media-action', listener);
     return () => ipcRenderer.removeListener('auralis:media-action', listener);
   },
+  toggleDesktopLyrics: () => ipcRenderer.invoke('auralis:desktop-lyrics-toggle'),
+  updateDesktopLyrics: (payload) => ipcRenderer.send('auralis:desktop-lyrics-update', payload),
+  onDesktopLyricsState: (cb) => {
+    const listener = (_evt, open) => cb(Boolean(open));
+    ipcRenderer.on('auralis:desktop-lyrics-state', listener);
+    return () => ipcRenderer.removeListener('auralis:desktop-lyrics-state', listener);
+  },
   windowMinimize: () => ipcRenderer.send('auralis:win-minimize'),
   windowMaximize: () => ipcRenderer.send('auralis:win-maximize'),
   windowClose: () => ipcRenderer.send('auralis:win-close'),

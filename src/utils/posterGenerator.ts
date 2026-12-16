@@ -104,7 +104,7 @@ export async function generateShelfPoster(opts: PosterOptions): Promise<string> 
 
   ctx.fillStyle = accent;
   ctx.font = '700 15px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText('AURALIS  ·  3D HI-FI LISTENING ROOM', 124, 83);
+  ctx.fillText('VINYLFM  ·  3D HI-FI LISTENING ROOM', 124, 83);
 
   ctx.fillStyle = fg;
   ctx.font = '700 30px Georgia, "Times New Roman", serif';
@@ -229,11 +229,11 @@ export async function generateShelfPoster(opts: PosterOptions): Promise<string> 
   const footerY = H - 48;
   ctx.fillStyle = muted;
   ctx.font = '500 13px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText('AURALIS 3D RECORD PLAYER  ·  THREE.JS HI-FI VINYL LISTENING ROOM', heroX, footerY);
+  ctx.fillText('VINYLFM  ·  THREE.JS 3D VINYL LISTENING ROOM', heroX, footerY);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = accent;
-  ctx.fillText('github.com/YUANYINGLONG-91/3d-record-player', W - 66, footerY);
+  ctx.fillText('github.com/YUANYINGLONG-91/VinylFM', W - 66, footerY);
   ctx.textAlign = 'left';
 
   return canvas.toDataURL('image/png');

@@ -67,7 +67,7 @@ export const SharePosterModal: React.FC<SharePosterModalProps> = ({
     if (!posterUrl) return;
     const link = document.createElement('a');
     link.href = posterUrl;
-    link.download = `auralis-3d-vinyl-shelf-${Date.now()}.png`;
+    link.download = `vinylfm-3d-vinyl-shelf-${Date.now()}.png`;
     link.click();
   };
 
@@ -108,7 +108,7 @@ export const SharePosterModal: React.FC<SharePosterModalProps> = ({
                 <span>{t('posterGenerating')}</span>
               </div>
             ) : (
-              <img src={posterUrl} alt="AURALIS 3D Vinyl Shelf Poster" className="poster-preview-img" />
+              <img src={posterUrl} alt="VinylFM 3D Vinyl Shelf Poster" className="poster-preview-img" />
             )}
           </div>
 
@@ -129,7 +129,7 @@ export const SharePosterModal: React.FC<SharePosterModalProps> = ({
                   type="text"
                   value={curatorName}
                   onChange={(e) => setCuratorName(e.target.value)}
-                  placeholder="AURALIS Listener"
+                  placeholder="VinylFM Listener"
                   maxLength={28}
                 />
               </label>

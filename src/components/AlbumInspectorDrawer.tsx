@@ -3,9 +3,11 @@ import {
   Disc3,
   Edit3,
   FlipHorizontal2,
+  Loader2,
   Play,
   RotateCw,
   SlidersHorizontal,
+  Star,
   Trash2,
   Undo2,
 } from 'lucide-react';
@@ -17,12 +19,14 @@ interface AlbumInspectorDrawerProps {
   vinylPull: number;
   isFlipped: boolean;
   isSpinning: boolean;
+  hydrating?: boolean;
   playingAlbumId: string | null;
   playingTrackIndex: number;
   isPlaying: boolean;
   onChangeVinylPull: (value: number) => void;
   onToggleFlip: () => void;
   onToggleSpin: () => void;
+  onTogglePin: (albumId: string) => void;
   onPlayAlbum: (album: AlbumRecord, trackIndex?: number) => void;
   onEditAlbum: (album: AlbumRecord) => void;
   onDeleteAlbum: (albumId: string) => void;
@@ -43,26 +47,31 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
   vinylPull,
   isFlipped,
   isSpinning,
+  hydrating = false,
   playingAlbumId,
   playingTrackIndex,
   isPlaying,
   onChangeVinylPull,
   onToggleFlip,
   onToggleSpin,
+  onTogglePin,
   onPlayAlbum,
   onEditAlbum,
   onDeleteAlbum,
   onReturnToShelf,
 }) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   if (!album) return null;
 
   const isThisPlaying = playingAlbumId === album.id && isPlaying;
+  const totalCount = Math.max(album.trackCount || 0, album.tracks.length);
 
   return (
     <aside className="inspector-drawer" aria-label="Album 3D Inspector">
       <div className="inspector-header">
-        <span className="eyebrow">{t('inspectorEyebrow')} · {album.catalogNo}</span>
+        <span className="eyebrow">
+          {t('inspectorEyebrow')} · {album.catalogNo}
+        </span>
         <button type="button" className="btn-ghost small" onClick={onReturnToShelf}>
           <Undo2 size={14} />
           {t('returnToShelf')}
@@ -117,6 +126,16 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
             <RotateCw size={14} className={isSpinning ? 'spin-slow' : ''} />
             {isSpinning ? t('stopSpin') : t('spinDisc')}
           </button>
+
+          <button
+            type="button"
+            className={`btn-secondary small ${album.pinned ? 'active-chip' : ''}`}
+            onClick={() => onTogglePin(album.id)}
+            title={lang === 'zh' ? '置顶到顶部 3 英雄展台' : 'Pin to Top 3 Hero Ledge'}
+          >
+            <Star size={14} fill={album.pinned ? 'currentColor' : 'none'} />
+            {album.pinned ? (lang === 'zh' ? '已置顶' : 'Pinned') : lang === 'zh' ? '置顶' : 'Pin'}
+          </button>
         </div>
 
         <button
@@ -134,8 +153,16 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
       <div className="tracklist-section">
         <div className="section-label">
           <Disc3 size={13} />
-          <span>{t('tracklist')} ({album.tracks.length})</span>
-          <small>{t('clickToDropNeedle')}</small>
+          <span>
+            {t('tracklist')} ({totalCount})
+          </span>
+          {hydrating ? (
+            <small className="hydrating-pill">
+              <Loader2 size={11} className="spin" /> {lang === 'zh' ? '加载曲目与封面...' : 'Loading tracks...'}
+            </small>
+          ) : (
+            <small>{t('clickToDropNeedle')}</small>
+          )}
         </div>
         <div className="tracklist-scroll">
           {album.tracks.map((track: TrackItem, idx: number) => {
@@ -147,7 +174,11 @@ export const AlbumInspectorDrawer: React.FC<AlbumInspectorDrawerProps> = ({
                 className={`track-row ${active ? 'active' : ''}`}
                 onClick={() => onPlayAlbum(album, idx)}
               >
-                <span className="track-num">{String(track.number).padStart(2, '0')}</span>
+                {track.coverUrl ? (
+                  <img src={track.coverUrl} alt="" className="track-mini-cover" loading="lazy" />
+                ) : (
+                  <span className="track-num">{String(track.number).padStart(2, '0')}</span>
+                )}
                 <span className="track-title">
                   {track.title}
                   {track.artist ? ` — ${track.artist}` : ''}

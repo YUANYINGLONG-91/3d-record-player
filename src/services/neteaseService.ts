@@ -240,7 +240,7 @@ export async function fetchUserPlaylists(uid: number): Promise<NeteasePlaylistSu
       description?: string;
       creator?: { nickname?: string };
     }>;
-  }>('/user/playlist', { uid, limit: 40 });
+  }>('/user/playlist', { uid, limit: 100 });
 
   return (res.playlist ?? []).map((p) => ({
     id: p.id,
@@ -265,7 +265,7 @@ export async function fetchSubscribedAlbums(): Promise<NeteaseAlbumSummary[]> {
       publishTime?: number;
       company?: string;
     }>;
-  }>('/album/sublist', { limit: 40 });
+  }>('/album/sublist', { limit: 100 });
 
   return (res.data ?? []).map((a) => ({
     id: a.id,
@@ -342,17 +342,24 @@ interface RawNcmSong {
 function mapNcmSong(song: RawNcmSong, index: number): TrackItem {
   const artists = (song.ar ?? song.artists ?? []).map((a) => a.name).filter(Boolean).join(', ');
   const ms = song.dt ?? song.duration ?? 220000;
+  const rawPic = ensureHttps(song.al?.picUrl ?? song.album?.picUrl);
+  const coverUrl =
+    rawPic && rawPic.includes('music.126.net') && !rawPic.includes('?param=')
+      ? `${rawPic}?param=600y600`
+      : rawPic || undefined;
   return {
     number: index + 1,
     title: song.name || `Track ${index + 1}`,
     artist: artists || undefined,
+    albumName: song.al?.name ?? song.album?.name ?? undefined,
+    coverUrl,
     duration: formatMs(ms),
     durationMs: ms,
     neteaseId: song.id,
   };
 }
 
-export async function fetchPlaylistTracks(playlistId: number, limit = 50): Promise<TrackItem[]> {
+export async function fetchPlaylistTracks(playlistId: number, limit = 100): Promise<TrackItem[]> {
   try {
     const res = await ncmFetch<{ songs?: RawNcmSong[] }>('/playlist/track/all', { id: playlistId, limit, offset: 0 });
     if (res.songs && res.songs.length > 0) {
@@ -492,24 +499,75 @@ async function cacheCoverAndPalette(rawUrl: string): Promise<{ coverUrl: string;
   };
 
   if (!rawUrl) return { coverUrl: '', palette: fallbackPalette };
-  const sizedUrl = rawUrl.includes('music.126.net') && !rawUrl.includes('?param=')
-    ? `${rawUrl}?param=800y800`
-    : rawUrl;
+  const sizedUrl =
+    rawUrl.includes('music.126.net') && !rawUrl.includes('?param=')
+      ? `${rawUrl}?param=800y800`
+      : rawUrl;
 
   const img = await loadSafeImage(sizedUrl);
   if (!img) return { coverUrl: sizedUrl, palette: fallbackPalette };
 
+  // Store clean HTTPS cover URL instead of 300KB+ Base64 DataURL so large libraries stay feather-light in IndexedDB!
   const palette = extractPaletteFromImage(img);
-  try {
-    const c = document.createElement('canvas');
-    c.width = 800;
-    c.height = 800;
-    const ctx = c.getContext('2d')!;
-    ctx.drawImage(img, 0, 0, 800, 800);
-    return { coverUrl: c.toDataURL('image/jpeg', 0.88), palette };
-  } catch {
-    return { coverUrl: sizedUrl, palette };
-  }
+  return { coverUrl: sizedUrl, palette };
+}
+
+export function buildStubAlbumFromNeteasePlaylist(
+  playlist: NeteasePlaylistSummary,
+  vinylFinish: VinylFinish = 'black-180g'
+): AlbumRecord {
+  const raw = ensureHttps(playlist.coverImgUrl);
+  const coverUrl = raw && raw.includes('music.126.net') && !raw.includes('?param=') ? `${raw}?param=800y800` : raw;
+  return {
+    id: `ncm-pl-${playlist.id}`,
+    title: playlist.name,
+    artist: playlist.creator || 'NetEase Playlist',
+    year: String(new Date().getFullYear()),
+    genre: 'NetEase Playlist',
+    label: 'NetEase Cloud Music',
+    catalogNo: `NCM-${String(playlist.id).slice(-4)}`,
+    coverUrl,
+    vinylFinish,
+    jacketFinish: 'semi-gloss',
+    palette: { primary: '#231f1d', secondary: '#141210', accent: '#e09f3e', textOnPrimary: '#f4efe6' },
+    tracks: [{ number: 1, title: playlist.name, duration: '—' }],
+    source: 'netease-playlist',
+    neteaseId: playlist.id,
+    neteaseType: 'playlist',
+    trackCount: playlist.trackCount,
+    tracksLoaded: false,
+    notes: playlist.description?.slice(0, 120) || `Synced from NetEase Cloud Music (${playlist.trackCount} tracks).`,
+    createdAt: Date.now(),
+  };
+}
+
+export function buildStubAlbumFromNeteaseAlbum(
+  album: NeteaseAlbumSummary,
+  vinylFinish: VinylFinish = 'black-180g'
+): AlbumRecord {
+  const raw = ensureHttps(album.picUrl);
+  const coverUrl = raw && raw.includes('music.126.net') && !raw.includes('?param=') ? `${raw}?param=800y800` : raw;
+  return {
+    id: `ncm-alb-${album.id}`,
+    title: album.name,
+    artist: album.artist,
+    year: album.year || 'LP',
+    genre: 'NetEase Album',
+    label: album.company || 'NetEase Cloud Music',
+    catalogNo: `NCM-${String(album.id).slice(-4)}`,
+    coverUrl,
+    vinylFinish,
+    jacketFinish: 'semi-gloss',
+    palette: { primary: '#231f1d', secondary: '#141210', accent: '#e09f3e', textOnPrimary: '#f4efe6' },
+    tracks: [{ number: 1, title: album.name, duration: '—' }],
+    source: 'netease-album',
+    neteaseId: album.id,
+    neteaseType: 'album',
+    trackCount: album.size,
+    tracksLoaded: false,
+    notes: 'Synced from NetEase Cloud Music album catalog.',
+    createdAt: Date.now(),
+  };
 }
 
 export async function buildAlbumFromNeteasePlaylist(
@@ -517,7 +575,7 @@ export async function buildAlbumFromNeteasePlaylist(
   vinylFinish: VinylFinish = 'black-180g'
 ): Promise<AlbumRecord> {
   const [tracks, media] = await Promise.all([
-    fetchPlaylistTracks(playlist.id, 40),
+    fetchPlaylistTracks(playlist.id, 100),
     cacheCoverAndPalette(playlist.coverImgUrl),
   ]);
 
@@ -537,6 +595,8 @@ export async function buildAlbumFromNeteasePlaylist(
     source: 'netease-playlist',
     neteaseId: playlist.id,
     neteaseType: 'playlist',
+    trackCount: Math.max(playlist.trackCount || 0, tracks.length),
+    tracksLoaded: true,
     notes: playlist.description?.slice(0, 120) || `Synced from NetEase Cloud Music (${tracks.length} tracks).`,
     createdAt: Date.now(),
   };
@@ -567,6 +627,8 @@ export async function buildAlbumFromNeteaseAlbum(
     source: 'netease-album',
     neteaseId: album.id,
     neteaseType: 'album',
+    trackCount: Math.max(album.size || 0, details.tracks.length),
+    tracksLoaded: true,
     notes: details.description?.slice(0, 120) || 'Pressed from NetEase Cloud Music album catalog.',
     createdAt: Date.now(),
   };

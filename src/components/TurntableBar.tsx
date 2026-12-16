@@ -3,6 +3,7 @@ import {
   Disc3,
   Loader2,
   MessageSquareQuote,
+  MonitorUp,
   Pause,
   Play,
   Radio,
@@ -13,8 +14,9 @@ import {
   SkipForward,
   Volume2,
 } from 'lucide-react';
-import type { AlbumRecord, PlaybackMode } from '../types/album';
+import type { AlbumRecord, LyricDisplayMode, PlaybackMode } from '../types/album';
 import type { StreamSourceKind } from '../audio/VinylAudioEngine';
+import { getActiveTrackAlbumLabel, getActiveTrackCoverUrl } from '../utils/albumHelpers';
 import { useI18n, type TranslationKey } from '../i18n/I18nContext';
 
 interface TurntableBarProps {
@@ -26,8 +28,9 @@ interface TurntableBarProps {
   currentTime: number;
   duration: number;
   streamSource: StreamSourceKind;
-  hasLyrics: boolean;
-  showLyrics: boolean;
+  lyricMode: LyricDisplayMode;
+  isDesktop?: boolean;
+  desktopLyricsOpen?: boolean;
   playbackMode: PlaybackMode;
   statusNotice?: string;
   volume: number;
@@ -36,7 +39,8 @@ interface TurntableBarProps {
   onPrevTrack: () => void;
   onNextTrack: () => void;
   onCyclePlaybackMode: () => void;
-  onToggleLyrics: () => void;
+  onCycleLyricMode: () => void;
+  onToggleDesktopLyrics?: () => void;
   onSeek: (progress: number) => void;
   onChangeVolume: (v: number) => void;
   onToggleCrackle: () => void;
@@ -74,8 +78,9 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
   currentTime,
   duration,
   streamSource,
-  hasLyrics,
-  showLyrics,
+  lyricMode,
+  isDesktop = false,
+  desktopLyricsOpen = false,
   playbackMode,
   statusNotice,
   volume,
@@ -84,13 +89,14 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
   onPrevTrack,
   onNextTrack,
   onCyclePlaybackMode,
-  onToggleLyrics,
+  onCycleLyricMode,
+  onToggleDesktopLyrics,
   onSeek,
   onChangeVolume,
   onToggleCrackle,
   onFocusTurntable,
 }) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   if (!album) {
     return (
@@ -106,11 +112,24 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
 
   const track = album.tracks[trackIndex] ?? album.tracks[0];
   const displayArtist = track?.artist || album.artist;
+  const activeCover = getActiveTrackCoverUrl(album, track);
+  const albumLabel = getActiveTrackAlbumLabel(album, track);
+
+  const lyricBtnLabel =
+    lyricMode === 'stage'
+      ? lang === 'zh'
+        ? '舞台词'
+        : 'Stage'
+      : lyricMode === 'subtitle'
+        ? lang === 'zh'
+          ? '字幕词'
+          : 'Sub'
+        : t('lyrics');
 
   return (
     <div className="turntable-bar active">
       <button type="button" className="now-playing-cover" onClick={onFocusTurntable} title={t('focusTurntable')}>
-        <img src={album.coverUrl} alt={album.title} />
+        <img src={activeCover} alt={track?.title || album.title} />
         <span className={`mini-disc-spin ${isPlaying ? 'spinning' : ''}`} />
       </button>
 
@@ -125,8 +144,8 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
             </span>
           )}
         </div>
-        <div className="np-sub" title={statusNotice || `${displayArtist} · ${album.title}`}>
-          {displayArtist} · {album.title}
+        <div className="np-sub" title={statusNotice || `${displayArtist} · ${albumLabel}`}>
+          {displayArtist} · {albumLabel}
           <em className={`synth-pill src-${streamSource}`}>{t(SOURCE_KEYS[streamSource])}</em>
         </div>
       </div>
@@ -182,15 +201,28 @@ export const TurntableBar: React.FC<TurntableBarProps> = ({
       </div>
 
       <div className="bar-extras">
-        {hasLyrics && (
+        <button
+          type="button"
+          className={`crackle-toggle ${lyricMode !== 'off' ? 'on' : ''}`}
+          onClick={onCycleLyricMode}
+          title={
+            lang === 'zh'
+              ? '点击循环切换：电影字幕条 → 黑胶沉浸歌词舞台 → 隐藏'
+              : 'Cycle lyrics: Subtitle Ribbon -> Vinyl Stage -> Off'
+          }
+        >
+          <MessageSquareQuote size={13} />
+          <span>{lyricBtnLabel}</span>
+        </button>
+
+        {isDesktop && onToggleDesktopLyrics && (
           <button
             type="button"
-            className={`crackle-toggle ${showLyrics ? 'on' : ''}`}
-            onClick={onToggleLyrics}
-            title={t('lyrics')}
+            className={`crackle-toggle ${desktopLyricsOpen ? 'on' : ''}`}
+            onClick={onToggleDesktopLyrics}
+            title={lang === 'zh' ? '桌面透明置顶悬浮歌词' : 'Desktop Floating Lyrics'}
           >
-            <MessageSquareQuote size={13} />
-            <span>{t('lyrics')}</span>
+            <MonitorUp size={13} />
           </button>
         )}
 

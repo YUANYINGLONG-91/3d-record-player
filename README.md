@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="./build/icon.png" alt="AURALIS 3D Record Player Icon" width="96" height="96" />
+<img src="./build/icon.png" alt="VinylFM Icon" width="96" height="96" />
 
-# AURALIS v3.3 — Cinematic 3D Record Player & Hi-Fi Listening Room
+# VinylFM v4.0 — 3D Vinyl Record Player & Hi-Fi Listening Room
 
 **English** | [简体中文](./README.zh-CN.md)
 
-[![Live Web Showcase](https://img.shields.io/badge/Live%20Web%20Showcase-GitHub%20Pages-e09f3e?style=for-the-badge)](https://yuanyinglong-91.github.io/3d-record-player/)
-[![Download Desktop](https://img.shields.io/badge/Download%20Desktop-Win%20%7C%20macOS%20%7C%20Linux-1f8b4c?style=for-the-badge)](https://github.com/YUANYINGLONG-91/3d-record-player/releases/latest)
+[![Live Web Showcase](https://img.shields.io/badge/Live%20Web%20Showcase-GitHub%20Pages-e09f3e?style=for-the-badge)](https://yuanyinglong-91.github.io/VinylFM/)
+[![Download Desktop](https://img.shields.io/badge/Download%20Desktop-Win%20%7C%20macOS%20%7C%20Linux-1f8b4c?style=for-the-badge)](https://github.com/YUANYINGLONG-91/VinylFM/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-d8a249?style=for-the-badge)](./LICENSE)
 
 [![Three.js](https://img.shields.io/badge/Three.js-0.176-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
@@ -16,61 +16,52 @@
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 
-*A cinematic Three.js + GLSL 3D vinyl listening room & multi-platform music player — featuring a panoramic architectural window with **5 real 0.5× slow-motion seamless-looping live video worlds**, **custom user photo / MP4 & WebM video import**, **optical GLSL Rain-on-Glass refraction**, **HDR Selective Cinema Bloom**, a **4-track procedural ambient sound mixer**, hinged smoked-acrylic dust cover, real-time Nixie tube clock, live audio-reactive tube amp VU meters, and direct in-app QR login.*
+*Your personal Three.js + GLSL 3D vinyl listening room & multi-platform music player — featuring **5 seamless-looping live video panoramic window worlds**, **custom photo / MP4 & WebM background import**, **3-mode synced lyrics** (Cinema Subtitle Ribbon, Liquid-Glass Vinyl Lyric Stage & Electron Transparent Floating Desktop Lyrics), **real per-song cover art inside playlists**, **unlimited multi-page 3D shelf + full Library Manager**, **optical GLSL Rain-on-Glass refraction**, **HDR Selective Cinema Bloom**, a **4-track ambient sound mixer**, and direct in-app QR login for NetEase Cloud Music & QQ Music.*
 
 ### Quick Links
-- **Live Web App (GitHub Pages)**: https://yuanyinglong-91.github.io/3d-record-player/
-- **Desktop App Releases (Windows `.exe` / macOS `.dmg` / Linux `.AppImage`)**: https://github.com/YUANYINGLONG-91/3d-record-player/releases/latest
+- **Live Web App (GitHub Pages)**: https://yuanyinglong-91.github.io/VinylFM/
+- **Desktop App Releases (Windows `.exe` / macOS `.dmg` / Linux `.AppImage`)**: https://github.com/YUANYINGLONG-91/VinylFM/releases/latest
 
 <br />
 
-<img src="./docs/assets/demo-showcase.gif" alt="AURALIS v3.0 3D Record Player Interactive Showcase" width="100%" />
+<img src="./docs/assets/demo-showcase.gif" alt="VinylFM 3D Vinyl Listening Room Interactive Showcase" width="100%" />
 
 </div>
 
 ---
 
-## 5 Real Live-Video Panoramic Window Worlds (v3.3)
+## What's New in VinylFM v4.0
 
-| 🌃 Rainy Tokyo Jazz Loft (GLSL Rain-on-Glass & Bokeh) | 🌅 Malibu Golden Sunset (Shimmering Ocean & Sunbeams) |
-| :---: | :---: |
-| <img src="./docs/assets/tokyo-rain.png" alt="Rainy Tokyo Jazz Loft" width="100%" /> | <img src="./docs/assets/hero-overview.png" alt="Malibu Golden Sunset" width="100%" /> |
-
-| ❄️ Nordic Snow Cabin (Aurora Borealis, 3D Snow & Hearth) | 🌿 Kyoto Sunny Courtyard (Daylight Bamboo & Arashiyama Hills) |
-| :---: | :---: |
-| <img src="./docs/assets/nordic-cabin.png" alt="Nordic Snow Cabin" width="100%" /> | <img src="./docs/assets/kyoto-sunny.png" alt="Kyoto Sunny Courtyard" width="100%" /> |
-
-| 🌆 Cyber Vinyl Bar (HDR Neon Frame & Megacity) | 🎛️ Scene Studio & 4-Track Ambient Sound Mixer |
-| :---: | :---: |
-| <img src="./docs/assets/neon-bar.png" alt="Cyber Vinyl Bar" width="100%" /> | <img src="./docs/assets/scene-studio-ui.png" alt="Scene Studio & 4-Track Ambient Sound Mixer" width="100%" /> |
-
-| 💿 Turntable Dust Cover, Tube Amp, Nixie Clock & Pour-Over Coffee | 🖼️ One-Click Editorial 3D Shelf Poster (`1600×1260`) |
-| :---: | :---: |
-| <img src="./docs/assets/turntable-closeup.png" alt="Turntable, Tube Amp & Nixie Clock Closeup" width="100%" /> | <img src="./docs/assets/share-poster.png" alt="Share 3D Vinyl Shelf Poster" width="100%" /> |
+- **Brand Evolution (`VinylFM`)**: Memorable, indie-first identity across Web, Desktop `.exe`, 3D tube amp nameplate (`VINYLFM MODEL-88`), editorial posters, and System Tray.
+- **3-Mode Synced Lyrics + Universal Lyric Sources**:
+  - **Mode 1 — Cinema Subtitle Ribbon** (default): compact luminous progress subtitle bar nestled cleanly above the bottom player — zero obstruction of 3D covers or window view.
+  - **Mode 2 — Liquid-Glass Vinyl Lyric Stage**: full-screen MineRadio / Apple Music style stage over the moving window video with spinning LP disc, real track cover art, distance-blurred scrolling lyrics, click-to-seek, translation & font-size toggles.
+  - **Mode 3 — Floating Transparent Desktop Lyrics** (Electron Desktop): always-on-top frameless desktop lyrics window with hover transport toolbar and click-through lock (unlockable from System Tray).
+  - **4-Tier Universal Lyrics**: NetEase & QQ official lyrics + bilingual translations, local `.lrc` sibling files in dropped folders, and free **LRCLIB** synced LRC fallback for Spotify, iTunes, and local audio.
+- **Real Per-Song Album Artwork Inside Playlists**: Playing any track from a NetEase, QQ Music, or Spotify playlist dynamically swaps the **standalone 3D Turntable Easel Stand**, **spinning LP center label**, **bottom player thumbnail**, **Lyric Stage**, and **tracklist thumbnails** to THAT SONG'S actual album artwork while keeping the playlist sleeve untouched in its shelf slot.
+- **Unlimited Multi-Page 3D Shelf & Full Library Manager**: Removed the 15-record sync cap — sync up to 150+ playlists & saved albums with instant lazy track hydration, smooth **15-per-page 3D shelf paging** (`‹ Page 1 / N ›` + `[` / `]` hotkeys), **Pin up to 3 favorites** to the Top Wall Hero Ledge, and a **Library Drawer** to filter, search, pin, reorder, and jump straight to any shelf page.
+- **Fixed-Slot 3D Layout + Direct Play-to-Easel Docking**: Playing or inspecting a record no longer shifts neighboring albums across bays; clicking Play immediately flies the sleeve smoothly onto the standalone brass easel stand next to the turntable (right-clicking any shelf record also quick-plays onto the easel).
+- **Native `1.0×` Live Window Video & Local Range Streaming**: Restored natural `1.0×` playback speed across all 5 real `.mp4` window worlds and added HTTP `206 Partial Content` streaming in the Electron server so local videos play smoothly from frame one.
 
 ---
 
-## Key Features
+## 5 Real Live-Video Panoramic Window Worlds
 
-### 1. Panoramic Window Diorama & 5 Photorealistic Ray-Parallax Worlds
-- **Architectural Mullioned Window & Pleated Curtains**: A full panoramic black-steel mullioned window carved cleanly into the slatted walnut back wall, framed by draped woven-linen curtains and twin brass suspension rods holding the 3-hero gallery ledge.
-- **5 Real 0.5× Slow-Motion Live Video Worlds with Zero-Jump A/B Crossfade Looping**: Genuine cinematic video footage plays live inside the recessed 3D panoramic window via `THREE.VideoTexture` with dual-deck A/B seamless crossfade looping (no loop cuts!) and a `0.5× / 1.0×` speed toggle — real breaking Malibu sunset waves, real Tokyo midnight rain & traffic, real swirling Nordic aurora & snowfall, real swaying Kyoto bamboo garden, and real steaming neon canyon.
-- **Custom Background Import (Photos + Live Looping MP4 / WebM Videos)**: Import your own favorite photo or live looping `.mp4` / `.webm` video (e.g. Wallpaper Engine loops) right inside the Scene Studio panel — auto-adapts room lighting & curtain tint, supports toggling optical **Glass Rain FX** on top of any custom background, and persists locally via IndexedDB.
-- **HDR Multisampled Selective Cinema Bloom**: True `HalfFloatType` MSAA `EffectComposer` + `UnrealBloomPass` + `OutputPass` tuned with a high luminance threshold so glowing vacuum tube filaments, Nixie clock digits, neon frame tubes, and the setting sun emit silky cinematic bloom while every album sleeve stays razor-sharp.
+| 🌃 Rainy Tokyo Jazz Loft (GLSL Rain-on-Glass & Bokeh) | 🌅 Malibu Golden Sunset (Live Ocean Waves & Sunbeams) |
+| :---: | :---: |
+| <img src="./docs/assets/tokyo-rain.png" alt="Rainy Tokyo Jazz Loft" width="100%" /> | <img src="./docs/assets/hero-overview.png" alt="Malibu Golden Sunset" width="100%" /> |
 
-### 2. High-Detail Audiophile Hardware & Organic Living Room Props
-- **Direct-Drive Turntable with Hinged Smoked-Acrylic Dust Cover**: Smoothly animates open/closed (`Scene Studio` toggle), paired with a crimson Moving-Coil cartridge, 72-dot `InstancedMesh` stroboscope platter, machined brass clamp, 45 RPM adapter puck, and live-tracking S-shaped tonearm.
-- **AURALIS MODEL-88 Tube Amplifier**: Four clearcoated glass vacuum tubes with internal copper anode cages, brass guard rail, glowing tungsten filaments, braided speaker cables, and **dual audio-reactive analog VU meters**.
-- **Living Room Craftsmanship**: Real-time glowing **Nixie Tube Clock** displaying your actual local time (`HH:MM`), **artisan stoneware pour-over coffee mug** with rising animated steam wisps, **mid-century satin-brass arc floor lamp**, and a **veined botanical indoor plant** swaying gently in the breeze.
+| ❄️ Nordic Snow Cabin (Aurora Borealis, Snowfall & Hearth) | 🌿 Kyoto Sunny Courtyard (Daylight Bamboo Grove) |
+| :---: | :---: |
+| <img src="./docs/assets/nordic-cabin.png" alt="Nordic Snow Cabin" width="100%" /> | <img src="./docs/assets/kyoto-sunny.png" alt="Kyoto Sunny Courtyard" width="100%" /> |
 
-### 3. 4-Track Procedural Web Audio Ambient Sound Mixer
-- **Zero External Audio Files Required**: Independently blend **Vinyl Crackle**, **Window Rain**, **Crackling Fireplace Hearth**, and **LFO-Modulated Ocean Waves** (`0%–100%`) directly inside the Scene Studio popover — automatically preset per scene or freely mixed to craft your own study/coding/late-night soundscape.
+| 🌆 Cyber Vinyl Bar (HDR Neon Frame & Megacity) | 🎤 Liquid-Glass Vinyl Lyric Stage (Mode 2) |
+| :---: | :---: |
+| <img src="./docs/assets/neon-bar.png" alt="Cyber Vinyl Bar" width="100%" /> | <img src="./docs/assets/lyric-stage.png" alt="Vinyl Lyric Stage" width="100%" /> |
 
-### 4. Multi-Platform Streaming Accounts, Local FLAC/MP3 Drop & Share Poster
-- **Auto-Sync Account Library**: Sign in via direct in-app QR code (**NetEase Cloud Music** / **QQ Music**) or OAuth 2.0 PKCE (**Spotify**) — your shelf automatically syncs your personal library, showcasing **Liked Music / Favorites** on the top spotlight rail.
-- **Drag & Drop Local Music Folders**: Drop any local album folder (`.mp3`, `.flac`, `.wav`, `.m4a`) directly onto the 3D room — built-in zero-dependency ID3v2 & FLAC cover extraction presses your local album onto a 3D vinyl record automatically.
-- **One-Click Editorial 3D Shelf Poster**: Export a `1600×1260` magazine-grade PNG poster of your live 3D listening room + Top 6 records (in **Obsidian Brass** or **Gallery Print** editions) with custom curator signature.
-- **Desktop Daily-Driver UX**: System tray background playback, OS-level global hardware media keys (`Play/Pause`, `Next`, `Prev`), synced floating LRC lyrics, and instant `EN / 中文` bilingual switching.
+| 💿 Turntable Dust Cover, Tube Amp, Nixie Clock & Coffee | 🖼️ Editorial 3D Shelf Poster (`1600×1260`) |
+| :---: | :---: |
+| <img src="./docs/assets/turntable-closeup.png" alt="Turntable, Tube Amp & Nixie Clock Closeup" width="100%" /> | <img src="./docs/assets/share-poster.png" alt="Share 3D Vinyl Shelf Poster" width="100%" /> |
 
 ---
 
@@ -78,13 +69,15 @@
 
 | Capability | Web Showcase (GitHub Pages) | Desktop App (Win / macOS / Linux) |
 | --- | :---: | :---: |
-| 5 Living Panoramic Window Worlds + GLSL Rain-on-Glass + HDR Cinema Bloom | ✅ | ✅ |
+| 5 Living Panoramic Window Worlds + Custom Video Import + GLSL Rain + HDR Bloom | ✅ | ✅ |
 | 4-Track Ambient Sound Mixer + Dust Cover + Nixie Clock + Tube Amp VU Meters | ✅ | ✅ |
-| 14 Iconic Real Albums + Playable Previews + Local Folder Drag & Drop | ✅ | ✅ |
-| Online Song & Album Search (Global iTunes) + Spotify OAuth PKCE + Share Poster | ✅ | ✅ |
-| **NetEase Cloud Music Direct QR Login + Full FLAC Streaming + Lyrics** | — | ✅ |
-| **QQ Music Direct QR / WeChat Login + Streaming + Lyrics** | — | ✅ |
-| **System Tray Playback & Global Hardware Media Keys** | — | ✅ |
+| Multi-Page 3D Shelf + Library Manager + Pin Top 3 + Real Per-Song Covers | ✅ | ✅ |
+| 3-Mode Synced Lyrics (Subtitle Ribbon + Vinyl Lyric Stage + LRCLIB + `.lrc`) | ✅ | ✅ |
+| Online Search (Global iTunes) + Spotify OAuth PKCE + Local Folder Drop + Poster | ✅ | ✅ |
+| **NetEase Cloud Music Direct QR Login + Full Lossless Streaming + Official Lyrics** | — | ✅ |
+| **QQ Music Direct QR / WeChat Login + Streaming + Official Lyrics** | — | ✅ |
+| **Transparent Always-On-Top Floating Desktop Lyrics + Click-Through Lock** | — | ✅ |
+| **System Tray Background Playback & Global Hardware Media Keys** | — | ✅ |
 
 ---
 
@@ -109,21 +102,20 @@ npm run desktop:build
 
 ---
 
-## Keyboard Shortcuts
+## Keyboard & Mouse Controls
 
-| Key | Action |
+| Input | Action |
 | --- | --- |
 | `/` | Open Online Song & Album Search |
+| `[` / `]` | Flip 3D Shelf to Previous / Next Page |
 | `Space` | Play / Pause Turntable |
-| `Esc` | Close modal or return inspected record to shelf |
+| `Esc` | Exit Lyric Stage / close drawers / return inspected record |
 | `←` / `→` | Step through records while inspecting |
+| `Right-Click` on record | Quick-play & dock directly onto the standalone Turntable Easel |
 | `Drag / Scroll` | Orbit & zoom the 3D listening room |
-| `Double-click LP` | Immediately place record onto the turntable |
-| `Media Keys` | Play/Pause & Skip tracks globally (Desktop) |
 
 ---
 
-## Disclaimer & License
+## License
 
-- **Disclaimer**: This project is an open-source 3D WebGL/Three.js visualization and personal music listening interface built for educational and personal use. It does not host, crack, or redistribute any copyrighted audio files; all streams originate directly from your own local files or officially authorized accounts.
-- **License**: Released under the [MIT License](./LICENSE). Contributions, issues, and feature ideas are warmly welcome!
+MIT © [YUANYINGLONG-91](https://github.com/YUANYINGLONG-91)

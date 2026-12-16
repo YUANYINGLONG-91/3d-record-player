@@ -294,7 +294,7 @@ export function createVinylDiscMaterial(finish: VinylFinish): THREE.MeshPhysical
 }
 
 export class VinylRecordAssembly {
-  public readonly album: AlbumRecord;
+  public album: AlbumRecord;
   public readonly root: THREE.Group;
   public readonly jacketGroup: THREE.Group;
   public readonly innerSleeveMesh: THREE.Mesh;
