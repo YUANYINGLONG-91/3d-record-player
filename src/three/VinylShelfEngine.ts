@@ -948,9 +948,9 @@ export class VinylShelfEngine {
     this.cameraAnimating = true;
     switch (preset) {
       case 'playing-stage':
-        // Golden-ratio elevated view: top Hero HD Cover + Spinning Vinyl, mid 3D Floating Lyrics, bottom full clickable shelf!
-        this.camTargetPos.set(0.0, 4.1, 10.15);
-        this.camTargetLook.set(0.0, 3.22, -0.35);
+        // Centered monumental NetEase-style spinning vinyl + MineRadio 3D floating lyrics above full clickable credenza!
+        this.camTargetPos.set(0.0, 4.02, 10.05);
+        this.camTargetLook.set(0.0, 3.16, -0.35);
         break;
       case 'turntable':
         this.camTargetPos.set(-0.34, 3.42, 3.85);

@@ -2,7 +2,7 @@
 
 <img src="./build/icon.png" alt="VinylFM Icon" width="96" height="96" />
 
-# VinylFM v5.0 — 3D Vinyl Record Player & Spatial Lyrics Stage
+# VinylFM v5.1 — 3D Vinyl Record Player & Spatial Lyrics Stage
 
 **English** | [简体中文](./README.zh-CN.md)
 
@@ -16,7 +16,7 @@
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 
-*Your personal Three.js + GLSL 3D vinyl listening room & multi-platform music player — featuring a **cinematic Playing Vinyl Stage** (elevating the camera to unveil a monumental 3D spinning 180g turntable LP & ultra-HD real-song jacket above your clickable walnut credenza), **MineRadio-inspired 3D GLSL Spatial Floating Lyrics**, **5 seamless-looping live video panoramic window worlds**, **custom photo / MP4 & WebM background import**, **real per-song cover art inside playlists**, **unlimited multi-page 3D shelf + full Library Manager**, **optical GLSL Rain-on-Glass refraction**, **HDR Selective Cinema Bloom**, a **4-track ambient sound mixer**, and direct in-app QR login for NetEase Cloud Music & QQ Music.*
+*Your personal Three.js + GLSL 3D vinyl listening room & multi-platform music player — featuring a **cinematic Playing Vinyl Stage** (elevating the camera to unveil a centered, NetEase-Cloud-Music-style monumental 3D spinning 180g vinyl LP with the **large circular real-song album cover rotating right inside the grooved disc** above your clickable walnut credenza), **MineRadio-grade 4-layer optical 3D GLSL Spatial Floating Lyrics & Star River**, **5 seamless-looping live video panoramic window worlds**, **custom photo / MP4 & WebM background import**, **real per-song cover art inside playlists**, **unlimited multi-page 3D shelf + full Library Manager**, **optical GLSL Rain-on-Glass refraction**, **HDR Selective Cinema Bloom**, a **4-track ambient sound mixer**, and direct in-app QR login for NetEase Cloud Music & QQ Music.*
 
 ### Quick Links
 - **Live Web App (GitHub Pages)**: https://yuanyinglong-91.github.io/VinylFM/
@@ -30,16 +30,16 @@
 
 ---
 
-## What's New in VinylFM v5.0
+## What's New in VinylFM v5.1
 
-- **Cinematic Playing Vinyl Stage (Auto Camera Elevation + Seamless Room-to-Stage Morph)**:
+- **Centered NetEase-Style Monumental 3D Spinning Vinyl Stage (Auto Camera Elevation + Seamless Room-to-Stage Morph)**:
   - The moment a song starts playing, the camera smoothly elevates and pulls back — keeping the **entire lower 3D walnut credenza and all 12 records crisp, brightly lit, and directly clickable**, while the back wall and live window gracefully dissolve into a deep velvet cover-palette cosmos.
-  - A **monumental 192-segment spinning 3D vinyl platter** (machined stroboscope dots, satin-brass stabilizer clamp, articulated chrome S-tonearm + crimson MC cartridge, and anisotropic micro-groove sheen) rises alongside the **ultra-HD real-song album jacket**.
-  - **Effortless Return & 1-Click Mode Toggle**: Clicking any shelf record mid-playback smoothly glides the camera back down to inspect (without pausing music!), **right-clicking** returns the record and floats back up into the Vinyl Stage, and pausing seamlessly restores the sunlit/rainy panoramic window room. Prefer the classic window room while playing? Toggle **`Stage` / `Window`** anytime right from the bottom bar.
-- **MineRadio-Inspired 3D GLSL Spatial Floating Lyrics**:
-  - Zero obstructing panels or frosted overlays: lyrics float directly inside 3D Three.js space in a golden-ratio band cleanly between the spinning vinyl sculpture and the credenza shelf.
-  - Custom GLSL shader renders a **crisp pure-white glyph core** with neutral outer readability shadow, smooth left-to-right **luminous warm-gold sweep progress**, audio-reactive solar bloom halo, and cycleable **`3D Lyrics` (3-line) / `1-Line` / `5-Line` / `Off`** density modes.
-  - Electron desktop transparent floating lyrics upgraded to match the pure-white-core + neutral-shadow visual baseline (with click-through lock & hover transport toolbar).
+  - A **centered, monumental 192-segment 3D spinning vinyl centerpiece** rises above the shelf with the **large circular ultra-HD real-song album cover (64% diameter) rotating directly inside the glossy jet-black micro-grooved 180g LP** — framed by a machined satin-brass bezel, stroboscope rim, feathered cover-palette rim aura, and an articulated chrome S-tonearm + crimson MC cartridge tracking the outer black grooves.
+  - **Effortless Return & 1-Click Mode Toggle**: Clicking any shelf record mid-playback smoothly glides the camera back down to inspect (without pausing music!), **right-clicking** returns the record and floats back up into the Vinyl Stage, and pausing seamlessly restores the panoramic live-video window room. Toggle **`Stage` / `Window`** anytime right from the bottom bar.
+- **MineRadio-Grade 4-Layer Optical 3D GLSL Spatial Floating Lyrics + Flowing Star River**:
+  - Lyrics float directly in 3D space **right across the centered spinning vinyl cover** with authentic parallax depth and zero blocking UI boxes.
+  - Built with a **4-layer optical pipeline** modeled directly on `XxHuberrr/Mineradio`: (1) feathered dark-obsidian readability silhouette (zero rectangular card, crisp even over white album art), (2) **4-tier Gaussian + 8-direction radial optical halation glow** (`AdditiveBlending`), (3) **GLSL luminous core shader** with smooth left-to-right progress frontier, **continuous diagonal sunlight sweep**, crystalline micro-shimmer, and **true optical Gaussian depth-of-field bokeh** on surrounding context lines, plus (4) a **260-particle 5-lane sinusoidal 3D Star River** streaming softly through the active lyric band.
+  - Cycle **`3D Lyrics` (3-line) / `1-Line` / `5-Line` / `Off`** from the bottom bar; Electron transparent desktop floating lyrics upgraded to match the pure-white-core + neutral-shadow baseline.
 - **Intuitive Non-Interrupting Right-Click Return**:
   - Right-clicking anywhere on the 3D scene or right-hand inspector drawer while an album is pulled out immediately returns it to its shelf slot **without ever interrupting or switching the currently playing track**.
 - **Built-in v4.0 Core Engine Retained**:
