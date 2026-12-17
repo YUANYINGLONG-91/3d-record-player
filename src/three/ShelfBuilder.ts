@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { CustomWindowBackground, RoomAmbianceMode, ShelfMaterialTheme } from '../types/album';
+import type { CustomMediaFeed } from './dreamworlds/DreamworldTypes';
 import { getBrushedMetalTextures, getWoodTextures } from './ProceduralTextures';
 import { WindowDiorama } from './WindowDiorama';
 import { RoomPropsBuilder } from './RoomPropsBuilder';
@@ -220,6 +221,9 @@ export class ShelfEnvironmentBuilder {
   private ledStripMat: THREE.MeshStandardMaterial;
   private tubeGlowMat: THREE.MeshStandardMaterial;
   private floorMat: THREE.MeshStandardMaterial;
+  private floorMesh!: THREE.Mesh;
+  private rugMat!: THREE.MeshStandardMaterial;
+  private rugMesh!: THREE.Mesh;
   private wallSlatMat: THREE.MeshStandardMaterial;
   private shelfLights: THREE.PointLight[] = [];
   private tubeLight: THREE.PointLight | null = null;
@@ -237,6 +241,7 @@ export class ShelfEnvironmentBuilder {
   private ambiance: RoomAmbianceMode = 'malibu-sunset';
   private currentTheme: ShelfMaterialTheme = 'walnut-brass';
   private stageBlend = 0;
+  private dreamworldActive = true;
 
   constructor(theme: ShelfMaterialTheme) {
     this.root.name = 'listening-room-environment';
@@ -346,22 +351,22 @@ export class ShelfEnvironmentBuilder {
 
   private buildArchitectureRoom(): void {
     // Architectural dark oak plank studio floor with woven acoustic listening-room rug
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(38, 30), this.floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = 0;
-    floor.receiveShadow = true;
-    this.root.add(floor);
+    this.floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(38, 30), this.floorMat);
+    this.floorMesh.rotation.x = -Math.PI / 2;
+    this.floorMesh.position.y = 0;
+    this.floorMesh.receiveShadow = true;
+    this.root.add(this.floorMesh);
 
     // Woven bouclé acoustic area rug framing credenza & studio monitors
-    const rugMat = new THREE.MeshStandardMaterial({
+    this.rugMat = new THREE.MeshStandardMaterial({
       map: createWovenRugTexture(),
       roughness: 0.94,
       metalness: 0.0,
     });
-    const rug = new THREE.Mesh(new RoundedBoxGeometry(8.5, 0.016, 3.15, 2, 0.006), rugMat);
-    rug.position.set(0, 0.008, 0.42);
-    rug.receiveShadow = true;
-    this.root.add(rug);
+    this.rugMesh = new THREE.Mesh(new RoundedBoxGeometry(8.5, 0.016, 3.15, 2, 0.006), this.rugMat);
+    this.rugMesh.position.set(0, 0.008, 0.42);
+    this.rugMesh.receiveShadow = true;
+    this.root.add(this.rugMesh);
 
     // Architectural perimeter wall panels surrounding the grand panoramic window cutout (x = -3.72..+3.72, y = 2.54..5.58)
     const wallMat = new THREE.MeshStandardMaterial({ color: '#110e0d', roughness: 0.92, metalness: 0.03 });
@@ -1172,36 +1177,92 @@ export class ShelfEnvironmentBuilder {
     return this.windowDiorama?.getActiveVideoDebug() ?? null;
   }
 
+  public getCustomMediaFeed(): CustomMediaFeed | null {
+    return this.windowDiorama?.getCustomMediaFeed() ?? null;
+  }
+
   public resumeActiveVideo(): void {
     this.windowDiorama?.resumeActiveVideo();
   }
 
   /**
    * Smoothly dissolves/recedes the back wall, panoramic window video, upper wall ledge,
-   * and tabletop easel stand during Playing Vinyl Stage (stageBlend 0 -> 1) while keeping
-   * the entire lower walnut credenza & all 12 records crisp and illuminated!
+   * tabletop easel stand, and (in Dreamworld Stage mode) the room floor, rug, arc lamp,
+   * and indoor monstera plant while keeping the entire walnut credenza, speakers & 12 records crisp!
    */
-  public setStageBlend(blend: number): void {
+  public setStageBlend(blend: number, dreamworldActive = true): void {
     this.stageBlend = Math.max(0, Math.min(1, blend));
+    this.dreamworldActive = dreamworldActive;
     const ease = this.stageBlend * this.stageBlend * (3 - 2 * this.stageBlend);
 
     this.roomBackdropGroup.position.z = -ease * 2.8;
-    const hideWall = this.stageBlend > 0.58;
+    const hideWall = this.stageBlend > 0.56;
     this.roomBackdropGroup.visible = !hideWall;
-    this.windowDiorama?.setStageSuspended(hideWall);
+    this.windowDiorama?.setStageSuspended(hideWall, dreamworldActive);
 
     this.wallLedgeGroup.position.z = -1.06 - ease * 2.65;
     this.wallLedgeGroup.position.y = 3.22 + ease * 0.45;
-    this.wallLedgeGroup.visible = this.stageBlend < 0.58;
+    this.wallLedgeGroup.visible = this.stageBlend < 0.56;
 
     // Tuck away empty tabletop brass easel stand cleanly once the Hero Vinyl Stage rises above it
     this.easelStandGroup.visible = this.stageBlend < 0.34;
     this.easelStandGroup.scale.setScalar(Math.max(0.01, 1 - Math.min(1, this.stageBlend * 2.9)));
 
-    // Blend studio floor seamlessly into deep midnight obsidian during Vinyl Stage (zero horizon seam!)
-    this.floorMat.color.lerpColors(this.baseFloorColor, this.stageFloorColor, ease);
-    this.floorMat.roughness = THREE.MathUtils.lerp(0.48, 0.92, ease);
-    this.floorMat.metalness = THREE.MathUtils.lerp(0.1, 0.0, ease);
+    if (dreamworldActive) {
+      // Dissolve indoor hardwood floor, woven rug, arc floor lamp & indoor plant cleanly into the 3D Dreamworld!
+      const floorAlpha = Math.max(0, 1 - ease * 1.92);
+      const floorFade = floorAlpha < 0.995;
+      if (this.floorMat.transparent !== floorFade) {
+        this.floorMat.transparent = floorFade;
+        this.floorMat.needsUpdate = true;
+      }
+      this.floorMat.opacity = floorAlpha;
+      this.floorMat.depthWrite = floorAlpha > 0.65;
+      this.floorMat.color.copy(this.baseFloorColor);
+      this.floorMat.roughness = 0.48;
+      this.floorMat.metalness = 0.1;
+      this.floorMesh.visible = floorAlpha > 0.015;
+
+      const rugAlpha = Math.max(0, 1 - ease * 2.15);
+      const rugFade = rugAlpha < 0.995;
+      if (this.rugMat.transparent !== rugFade) {
+        this.rugMat.transparent = rugFade;
+        this.rugMat.needsUpdate = true;
+      }
+      this.rugMat.opacity = rugAlpha;
+      this.rugMat.depthWrite = rugAlpha > 0.65;
+      this.rugMesh.visible = rugAlpha > 0.015;
+
+      this.roomProps?.setRoomDissolve(ease);
+      if (this.dustPoints) {
+        this.dustPoints.visible = ease < 0.5;
+      }
+    } else {
+      // Classic v5.3.2 Obsidian Stage behavior (instant hot fallback!)
+      if (this.floorMat.transparent) {
+        this.floorMat.transparent = false;
+        this.floorMat.needsUpdate = true;
+      }
+      this.floorMat.opacity = 1;
+      this.floorMat.depthWrite = true;
+      this.floorMesh.visible = true;
+      this.floorMat.color.lerpColors(this.baseFloorColor, this.stageFloorColor, ease);
+      this.floorMat.roughness = THREE.MathUtils.lerp(0.48, 0.92, ease);
+      this.floorMat.metalness = THREE.MathUtils.lerp(0.1, 0.0, ease);
+
+      if (this.rugMat.transparent) {
+        this.rugMat.transparent = false;
+        this.rugMat.needsUpdate = true;
+      }
+      this.rugMat.opacity = 1;
+      this.rugMat.depthWrite = true;
+      this.rugMesh.visible = true;
+
+      this.roomProps?.setRoomDissolve(0);
+      if (this.dustPoints) {
+        this.dustPoints.visible = true;
+      }
+    }
   }
 
   public setAmbiance(mode: RoomAmbianceMode): void {
@@ -1234,6 +1295,8 @@ export class ShelfEnvironmentBuilder {
 
     if (this.stageBlend < 0.92) {
       this.windowDiorama?.update(dt, e);
+    } else if (this.dreamworldActive && this.ambiance === 'custom') {
+      this.windowDiorama?.updateCustomDeckOnly();
     }
     this.roomProps?.update(dt, now);
 
@@ -1291,11 +1354,15 @@ export class ShelfEnvironmentBuilder {
       this.ledStripMat.color.set('#ffe0b0');
       this.shelfLights.forEach((l) => l.color.set('#ffbe78'));
     }
-    this.floorMat.color.lerpColors(
-      this.baseFloorColor,
-      this.stageFloorColor,
-      this.stageBlend * this.stageBlend * (3 - 2 * this.stageBlend)
-    );
+    if (!this.dreamworldActive) {
+      this.floorMat.color.lerpColors(
+        this.baseFloorColor,
+        this.stageFloorColor,
+        this.stageBlend * this.stageBlend * (3 - 2 * this.stageBlend)
+      );
+    } else {
+      this.floorMat.color.copy(this.baseFloorColor);
+    }
 
     // Ambiance color accent overrides on cabinet LEDs
     if (this.ambiance === 'tokyo-rain') {

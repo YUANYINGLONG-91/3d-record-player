@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { CustomWindowBackground, RoomAmbianceMode } from '../types/album';
+import type { CustomMediaFeed } from './dreamworlds/DreamworldTypes';
 
 const SCENE_MODE_INDEX: Record<RoomAmbianceMode, number> = {
   'tokyo-rain': 0,
@@ -816,15 +817,44 @@ export class WindowDiorama {
     this.customDeck?.pause();
   }
 
-  public setStageSuspended(suspended: boolean): void {
+  public setStageSuspended(suspended: boolean, keepCustomVideoAlive = false): void {
     if (suspended) {
-      this.pauseActiveVideo();
+      if (keepCustomVideoAlive && this.mode === 'custom') {
+        for (const deck of this.videoDecks.values()) deck.pause();
+        this.customDeck?.play();
+      } else {
+        this.pauseActiveVideo();
+      }
       this.root.visible = false;
     } else {
       if (!this.root.visible) {
         this.root.visible = true;
         this.resumeActiveVideo();
       }
+    }
+  }
+
+  public getCustomMediaFeed(): CustomMediaFeed {
+    return {
+      texA: this.glassUniforms.uTexA.value,
+      texB: this.glassUniforms.uTexB.value,
+      deckBlend: this.glassUniforms.uDeckBlend.value,
+      isVideo: this.glassUniforms.uIsVideo.value > 0.5,
+      tintHex: this.customTintHex,
+      rainOverlay: this.customRainOverlay,
+    };
+  }
+
+  public updateCustomDeckOnly(): void {
+    if (this.mode !== 'custom' || !this.customDeck) return;
+    this.customDeck.update();
+    if (this.customDeck.isReady()) {
+      if (this.glassUniforms.uTexA.value !== this.customDeck.texA) {
+        this.glassUniforms.uTexA.value = this.customDeck.texA;
+        this.glassUniforms.uTexB.value = this.customDeck.texB;
+      }
+      this.glassUniforms.uIsVideo.value = 1.0;
+      this.glassUniforms.uDeckBlend.value = this.customDeck.blendB;
     }
   }
 

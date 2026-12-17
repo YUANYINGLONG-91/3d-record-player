@@ -2775,6 +2775,49 @@ input[type='range']::-webkit-slider-thumb:hover {
   text-align: right;
 }
 
+.stage-env-section {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stage-env-segment {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.stage-env-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(246, 236, 220, 0.72);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+
+.stage-env-btn:hover {
+  border-color: rgba(224, 159, 62, 0.42);
+  color: #fff6e8;
+}
+
+.stage-env-btn.active {
+  background: linear-gradient(135deg, rgba(224, 159, 62, 0.28), rgba(186, 122, 36, 0.18));
+  border-color: rgba(224, 159, 62, 0.72);
+  color: #fff5e0;
+  box-shadow: 0 0 14px rgba(224, 159, 62, 0.22);
+}
+
 .studio-toggles-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

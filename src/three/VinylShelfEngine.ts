@@ -12,6 +12,7 @@ import type {
   RoomAmbianceMode,
   ShelfLayoutMode,
   ShelfMaterialTheme,
+  StageEnvironmentMode,
   TrackItem,
 } from '../types/album';
 import { getActiveTrackCoverUrl } from '../utils/albumHelpers';
@@ -21,6 +22,8 @@ import { TurntableModel } from './TurntableModel';
 import { NowPlayingEaselModel } from './NowPlayingEaselModel';
 import { HeroVinylBackdrop3D } from './HeroVinylBackdrop3D';
 import { SpatialFloatingLyrics3D, type SpatialLyricDensity } from './SpatialFloatingLyrics3D';
+import { DreamworldManager } from './dreamworlds/DreamworldManager';
+import type { DreamworldMood } from './dreamworlds/DreamworldTypes';
 import type { LyricsStudioConfig } from '../types/lyricsStudio';
 import { VinylRecordAssembly } from './VinylRecordModel';
 
@@ -65,6 +68,7 @@ export class VinylShelfEngine {
   private easelModel: NowPlayingEaselModel;
   private heroBackdrop: HeroVinylBackdrop3D;
   private spatialLyrics: SpatialFloatingLyrics3D;
+  private dreamworlds: DreamworldManager;
   private assemblies = new Map<string, VinylRecordAssembly>();
   private orderedIds: string[] = [];
   private hitTargetsCache: THREE.Object3D[] = [];
@@ -96,12 +100,36 @@ export class VinylShelfEngine {
   private currentTimeSec = 0;
   private durationSec = 30;
 
-  // v5.0 Playing Vinyl Stage + MineRadio 3D Spatial Floating Lyrics
+  // v5.0 Playing Vinyl Stage + v6.0 Immersive 3D Dreamworld Stage
   private cinemaStageEnabled = true;
+  private stageEnvironmentMode: StageEnvironmentMode = 'dreamworld';
   private stageBlend = 0;
+  private atmosSettleSec = 0;
   private lastStageActive = false;
+  private customTintHex = '#d4a373';
   private baseHemiIntensity = 0.38;
   private baseKeyIntensity = 1.55;
+  private roomMood: DreamworldMood = {
+    fogColor: '#100a08',
+    fogNear: 18,
+    fogFar: 42,
+    exposure: 0.96,
+    hemiSky: '#ffd9b0',
+    hemiGround: '#1c1310',
+    hemiIntensity: 0.38,
+    keyColor: '#ffd2a0',
+    keyIntensity: 1.55,
+    rimColor: '#ff8854',
+    rimIntensity: 0.92,
+    stageColor: '#ffd8a8',
+    stageIntensity: 1.38,
+    bloomStrength: 0.24,
+    backdropVeilTint: '#100a08',
+    backdropVeilStrength: 0.36,
+  };
+  private tmpColorA = new THREE.Color();
+  private tmpColorB = new THREE.Color();
+  private tmpColorC = new THREE.Color();
 
   private inspectVinylPull = 0.62;
   private inspectFlipped = false;
@@ -149,7 +177,7 @@ export class VinylShelfEngine {
     this.scene.background = new THREE.Color('#0c0a08');
     this.scene.fog = new THREE.Fog('#0c0a08', 18, 42);
 
-    this.camera = new THREE.PerspectiveCamera(40, width / height, 0.08, 65);
+    this.camera = new THREE.PerspectiveCamera(40, width / height, 0.08, 160);
     this.camera.position.copy(this.camTargetPos);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -207,6 +235,9 @@ export class VinylShelfEngine {
     this.heroBackdrop = new HeroVinylBackdrop3D();
     this.scene.add(this.heroBackdrop.root);
 
+    this.dreamworlds = new DreamworldManager();
+    this.scene.add(this.dreamworlds.root);
+
     this.spatialLyrics = new SpatialFloatingLyrics3D();
     this.scene.add(this.spatialLyrics.root);
 
@@ -251,6 +282,9 @@ export class VinylShelfEngine {
       activePlaybackCoverUrl: this.activePlaybackCoverUrl,
       isPlaying: this.isPlaying,
       cinemaStageEnabled: this.cinemaStageEnabled,
+      stageEnvironmentMode: this.stageEnvironmentMode,
+      dreamworldActive: this.stageEnvironmentMode === 'dreamworld' && this.stageBlend > 0.05,
+      dreamworldBuiltCount: this.dreamworlds.getBuiltWorldCount(),
       stageActive: this.lastStageActive,
       stageBlend: Number(this.stageBlend.toFixed(3)),
       heroBackdropVisible: this.heroBackdrop.root.visible,
@@ -302,94 +336,248 @@ export class VinylShelfEngine {
   public setAmbiance(mode: RoomAmbianceMode): void {
     this.ambiance = mode;
     this.shelfBuilder.setAmbiance(mode);
+    this.dreamworlds.setAmbiance(
+      mode,
+      this.stageEnvironmentMode === 'dreamworld' && this.stageBlend > 0.05
+    );
 
     if (mode === 'tokyo-rain') {
-      this.scene.background = new THREE.Color('#050811');
-      this.scene.fog = new THREE.Fog('#050811', 18, 42);
-      this.renderer.toneMappingExposure = 0.94;
-      this.hemiLight.color.set('#6288d8');
-      this.hemiLight.groundColor.set('#120e14');
-      this.hemiLight.intensity = 0.34;
-      this.keyLight.color.set('#8db4ff');
-      this.keyLight.intensity = 1.05;
-      this.rimLight.color.set('#3b82f6');
-      this.rimLight.intensity = 1.45;
-      this.stageLight.color.set('#ffba6b');
-      this.stageLight.intensity = 1.65;
-      this.bloomPass.strength = 0.28;
+      this.roomMood = {
+        fogColor: '#050811',
+        fogNear: 18,
+        fogFar: 42,
+        exposure: 0.94,
+        hemiSky: '#6288d8',
+        hemiGround: '#120e14',
+        hemiIntensity: 0.34,
+        keyColor: '#8db4ff',
+        keyIntensity: 1.05,
+        rimColor: '#3b82f6',
+        rimIntensity: 1.45,
+        stageColor: '#ffba6b',
+        stageIntensity: 1.65,
+        bloomStrength: 0.28,
+        backdropVeilTint: '#050811',
+        backdropVeilStrength: 0.34,
+      };
     } else if (mode === 'malibu-sunset') {
-      this.scene.background = new THREE.Color('#100a08');
-      this.scene.fog = new THREE.Fog('#100a08', 18, 42);
-      this.renderer.toneMappingExposure = 0.96;
-      this.hemiLight.color.set('#ffd9b0');
-      this.hemiLight.groundColor.set('#1c1310');
-      this.hemiLight.intensity = 0.38;
-      this.keyLight.color.set('#ffd2a0');
-      this.keyLight.intensity = 1.55;
-      this.rimLight.color.set('#ff8854');
-      this.rimLight.intensity = 0.92;
-      this.stageLight.color.set('#ffd8a8');
-      this.stageLight.intensity = 1.38;
-      this.bloomPass.strength = 0.24;
+      this.roomMood = {
+        fogColor: '#100a08',
+        fogNear: 18,
+        fogFar: 42,
+        exposure: 0.96,
+        hemiSky: '#ffd9b0',
+        hemiGround: '#1c1310',
+        hemiIntensity: 0.38,
+        keyColor: '#ffd2a0',
+        keyIntensity: 1.55,
+        rimColor: '#ff8854',
+        rimIntensity: 0.92,
+        stageColor: '#ffd8a8',
+        stageIntensity: 1.38,
+        bloomStrength: 0.24,
+        backdropVeilTint: '#100a08',
+        backdropVeilStrength: 0.38,
+      };
     } else if (mode === 'nordic-cabin') {
-      this.scene.background = new THREE.Color('#060a14');
-      this.scene.fog = new THREE.Fog('#060a14', 18, 42);
-      this.renderer.toneMappingExposure = 0.95;
-      this.hemiLight.color.set('#739be0');
-      this.hemiLight.groundColor.set('#22120b');
-      this.hemiLight.intensity = 0.34;
-      this.keyLight.color.set('#a8c8ff');
-      this.keyLight.intensity = 1.08;
-      this.rimLight.color.set('#ff7a30');
-      this.rimLight.intensity = 1.45;
-      this.stageLight.color.set('#ffbe78');
-      this.stageLight.intensity = 1.5;
-      this.bloomPass.strength = 0.26;
+      this.roomMood = {
+        fogColor: '#060a14',
+        fogNear: 18,
+        fogFar: 42,
+        exposure: 0.95,
+        hemiSky: '#739be0',
+        hemiGround: '#22120b',
+        hemiIntensity: 0.34,
+        keyColor: '#a8c8ff',
+        keyIntensity: 1.08,
+        rimColor: '#ff7a30',
+        rimIntensity: 1.45,
+        stageColor: '#ffbe78',
+        stageIntensity: 1.5,
+        bloomStrength: 0.26,
+        backdropVeilTint: '#060a14',
+        backdropVeilStrength: 0.32,
+      };
     } else if (mode === 'kyoto-sunny') {
-      this.scene.background = new THREE.Color('#161411');
-      this.scene.fog = new THREE.Fog('#161411', 20, 44);
-      this.renderer.toneMappingExposure = 0.98;
-      this.hemiLight.color.set('#fff9ec');
-      this.hemiLight.groundColor.set('#241f19');
-      this.hemiLight.intensity = 0.52;
-      this.keyLight.color.set('#fff4dc');
-      this.keyLight.intensity = 1.75;
-      this.rimLight.color.set('#a2d9c6');
-      this.rimLight.intensity = 0.78;
-      this.stageLight.color.set('#ffebd0');
-      this.stageLight.intensity = 1.2;
-      this.bloomPass.strength = 0.18;
+      this.roomMood = {
+        fogColor: '#161411',
+        fogNear: 20,
+        fogFar: 44,
+        exposure: 0.98,
+        hemiSky: '#fff9ec',
+        hemiGround: '#241f19',
+        hemiIntensity: 0.52,
+        keyColor: '#fff4dc',
+        keyIntensity: 1.75,
+        rimColor: '#a2d9c6',
+        rimIntensity: 0.78,
+        stageColor: '#ffebd0',
+        stageIntensity: 1.2,
+        bloomStrength: 0.18,
+        backdropVeilTint: '#161411',
+        backdropVeilStrength: 0.44,
+      };
     } else if (mode === 'neon-bar') {
-      this.scene.background = new THREE.Color('#090412');
-      this.scene.fog = new THREE.Fog('#090412', 18, 42);
-      this.renderer.toneMappingExposure = 0.94;
-      this.hemiLight.color.set('#b47cf8');
-      this.hemiLight.groundColor.set('#091120');
-      this.hemiLight.intensity = 0.36;
-      this.keyLight.color.set('#eab0ff');
-      this.keyLight.intensity = 1.25;
-      this.rimLight.color.set('#22d3ee');
-      this.rimLight.intensity = 1.75;
-      this.stageLight.color.set('#e899fa');
-      this.stageLight.intensity = 1.45;
-      this.bloomPass.strength = 0.34;
+      this.roomMood = {
+        fogColor: '#090412',
+        fogNear: 18,
+        fogFar: 42,
+        exposure: 0.94,
+        hemiSky: '#b47cf8',
+        hemiGround: '#091120',
+        hemiIntensity: 0.36,
+        keyColor: '#eab0ff',
+        keyIntensity: 1.25,
+        rimColor: '#22d3ee',
+        rimIntensity: 1.75,
+        stageColor: '#e899fa',
+        stageIntensity: 1.45,
+        bloomStrength: 0.34,
+        backdropVeilTint: '#090412',
+        backdropVeilStrength: 0.3,
+      };
     } else {
-      this.scene.background = new THREE.Color('#0e0b09');
-      this.scene.fog = new THREE.Fog('#0e0b09', 18, 42);
-      this.renderer.toneMappingExposure = 0.96;
-      this.hemiLight.color.set('#f6e7d4');
-      this.hemiLight.groundColor.set('#1a1411');
-      this.hemiLight.intensity = 0.42;
-      this.keyLight.color.set('#ffe7cc');
-      this.keyLight.intensity = 1.5;
-      this.rimLight.color.set('#b5cff5');
-      this.rimLight.intensity = 0.95;
-      this.stageLight.color.set('#ffe2be');
-      this.stageLight.intensity = 1.42;
-      this.bloomPass.strength = 0.24;
+      this.roomMood = {
+        fogColor: '#0e0b09',
+        fogNear: 18,
+        fogFar: 42,
+        exposure: 0.96,
+        hemiSky: '#f6e7d4',
+        hemiGround: '#1a1411',
+        hemiIntensity: 0.42,
+        keyColor: '#ffe7cc',
+        keyIntensity: 1.5,
+        rimColor: this.customTintHex || '#b5cff5',
+        rimIntensity: 0.95,
+        stageColor: '#ffe2be',
+        stageIntensity: 1.42,
+        bloomStrength: 0.24,
+        backdropVeilTint: '#0e0b09',
+        backdropVeilStrength: 0.36,
+      };
     }
-    this.baseHemiIntensity = this.hemiLight.intensity;
-    this.baseKeyIntensity = this.keyLight.intensity;
+
+    this.baseHemiIntensity = this.roomMood.hemiIntensity;
+    this.baseKeyIntensity = this.roomMood.keyIntensity;
+    this.atmosSettleSec = 1.1;
+    if (this.stageBlend <= 0.002) {
+      this.applySceneAtmosphere(1.0);
+    }
+  }
+
+  public setStageEnvironmentMode(mode: StageEnvironmentMode): void {
+    this.stageEnvironmentMode = mode;
+    const isDream = mode === 'dreamworld';
+    this.shelfBuilder.setStageBlend(this.stageBlend, isDream);
+    if (isDream) {
+      this.dreamworlds.setAmbiance(this.ambiance, this.stageBlend > 0.05);
+    }
+    this.atmosSettleSec = 0.85;
+    this.applySceneAtmosphere(1.0);
+  }
+
+  private applySceneAtmosphere(lerpAlpha: number): void {
+    const isDream = this.stageEnvironmentMode === 'dreamworld';
+    const ease = this.stageBlend * this.stageBlend * (3 - 2 * this.stageBlend);
+    const dreamMood = this.dreamworlds.getMoodForMode(this.ambiance, this.customTintHex);
+    const fog = this.scene.fog as THREE.Fog;
+
+    if (isDream) {
+      this.heroBackdrop.setDreamworldVeil(true, dreamMood.backdropVeilTint, dreamMood.backdropVeilStrength);
+
+      // Compute exact target atmosphere blended by stageBlend (0 = cozy room, 1 = immersive 3D dreamworld)
+      const targetBg = this.tmpColorA
+        .set(this.roomMood.fogColor)
+        .lerp(this.tmpColorB.set(dreamMood.fogColor), ease);
+      const targetHemiSky = this.tmpColorC
+        .set(this.roomMood.hemiSky)
+        .lerp(this.tmpColorB.set(dreamMood.hemiSky), ease);
+
+      if (this.scene.background instanceof THREE.Color) {
+        this.scene.background.lerp(targetBg, lerpAlpha);
+      } else {
+        this.scene.background = targetBg.clone();
+      }
+      fog.color.lerp(targetBg, lerpAlpha);
+      fog.near = THREE.MathUtils.lerp(fog.near, THREE.MathUtils.lerp(this.roomMood.fogNear, dreamMood.fogNear, ease), lerpAlpha);
+      fog.far = THREE.MathUtils.lerp(fog.far, THREE.MathUtils.lerp(this.roomMood.fogFar, dreamMood.fogFar, ease), lerpAlpha);
+
+      this.renderer.toneMappingExposure = THREE.MathUtils.lerp(
+        this.renderer.toneMappingExposure,
+        THREE.MathUtils.lerp(this.roomMood.exposure, dreamMood.exposure, ease),
+        lerpAlpha
+      );
+      this.hemiLight.color.lerp(targetHemiSky, lerpAlpha);
+      this.tmpColorC.set(this.roomMood.hemiGround).lerp(this.tmpColorB.set(dreamMood.hemiGround), ease);
+      this.hemiLight.groundColor.lerp(this.tmpColorC, lerpAlpha);
+      this.hemiLight.intensity = THREE.MathUtils.lerp(
+        this.hemiLight.intensity,
+        THREE.MathUtils.lerp(this.roomMood.hemiIntensity, dreamMood.hemiIntensity, ease),
+        lerpAlpha
+      );
+
+      this.tmpColorC.set(this.roomMood.keyColor).lerp(this.tmpColorB.set(dreamMood.keyColor), ease);
+      this.keyLight.color.lerp(this.tmpColorC, lerpAlpha);
+      this.keyLight.intensity = THREE.MathUtils.lerp(
+        this.keyLight.intensity,
+        THREE.MathUtils.lerp(this.roomMood.keyIntensity, dreamMood.keyIntensity, ease),
+        lerpAlpha
+      );
+
+      this.tmpColorC.set(this.roomMood.rimColor).lerp(this.tmpColorB.set(dreamMood.rimColor), ease);
+      this.rimLight.color.lerp(this.tmpColorC, lerpAlpha);
+      this.rimLight.intensity = THREE.MathUtils.lerp(
+        this.rimLight.intensity,
+        THREE.MathUtils.lerp(this.roomMood.rimIntensity, dreamMood.rimIntensity, ease),
+        lerpAlpha
+      );
+
+      this.tmpColorC.set(this.roomMood.stageColor).lerp(this.tmpColorB.set(dreamMood.stageColor), ease);
+      this.stageLight.color.lerp(this.tmpColorC, lerpAlpha);
+      this.stageLight.intensity = THREE.MathUtils.lerp(
+        this.stageLight.intensity,
+        THREE.MathUtils.lerp(this.roomMood.stageIntensity, dreamMood.stageIntensity, ease),
+        lerpAlpha
+      );
+
+      this.bloomPass.strength = THREE.MathUtils.lerp(
+        this.bloomPass.strength,
+        THREE.MathUtils.lerp(this.roomMood.bloomStrength, dreamMood.bloomStrength, ease),
+        lerpAlpha
+      );
+    } else {
+      // Classic v5.3.2 Obsidian Stage lighting & fog behavior
+      this.heroBackdrop.setDreamworldVeil(false);
+      this.tmpColorA.set(this.roomMood.fogColor);
+      if (this.scene.background instanceof THREE.Color) {
+        this.scene.background.lerp(this.tmpColorA, lerpAlpha);
+      } else {
+        this.scene.background = this.tmpColorA.clone();
+      }
+      fog.color.lerp(this.tmpColorA, lerpAlpha);
+      fog.near = THREE.MathUtils.lerp(fog.near, this.roomMood.fogNear, lerpAlpha);
+      fog.far = THREE.MathUtils.lerp(fog.far, this.roomMood.fogFar, lerpAlpha);
+      this.renderer.toneMappingExposure = this.roomMood.exposure;
+
+      this.hemiLight.color.set(this.roomMood.hemiSky);
+      this.hemiLight.groundColor.set(this.roomMood.hemiGround);
+      this.hemiLight.intensity = THREE.MathUtils.lerp(
+        this.baseHemiIntensity,
+        this.baseHemiIntensity * 0.62,
+        ease
+      );
+      this.keyLight.color.set(this.roomMood.keyColor);
+      this.keyLight.intensity = THREE.MathUtils.lerp(
+        this.baseKeyIntensity,
+        this.baseKeyIntensity * 0.72,
+        ease
+      );
+      this.rimLight.color.set(this.roomMood.rimColor);
+      this.rimLight.intensity = this.roomMood.rimIntensity;
+      this.stageLight.color.set(this.roomMood.stageColor);
+      this.stageLight.intensity = this.roomMood.stageIntensity;
+      this.bloomPass.strength = this.roomMood.bloomStrength;
+    }
   }
 
   public setCinemaStageEnabled(enabled: boolean): void {
@@ -424,8 +612,12 @@ export class VinylShelfEngine {
 
   public setCustomBackground(bg: CustomWindowBackground | null): void {
     this.shelfBuilder.setCustomBackground(bg);
-    if (bg?.tintHex && this.ambiance === 'custom') {
-      this.rimLight.color.set(bg.tintHex);
+    if (bg?.tintHex) {
+      this.customTintHex = bg.tintHex;
+      if (this.ambiance === 'custom') {
+        this.roomMood.rimColor = bg.tintHex;
+        this.applySceneAtmosphere(1.0);
+      }
     }
   }
 
@@ -434,9 +626,11 @@ export class VinylShelfEngine {
   }
 
   public setCustomTint(tintHex: string): void {
+    this.customTintHex = tintHex || '#d4a373';
     this.shelfBuilder.setCustomTint(tintHex);
     if (this.ambiance === 'custom') {
-      this.rimLight.color.set(tintHex);
+      this.roomMood.rimColor = this.customTintHex;
+      this.applySceneAtmosphere(1.0);
     }
   }
 
@@ -772,15 +966,13 @@ export class VinylShelfEngine {
     this.turntable.applyTheme(theme);
 
     if (theme === 'birch-silver') {
-      this.scene.background = new THREE.Color('#1d1a16');
-      (this.scene.fog as THREE.Fog).color.set('#1d1a16');
+      this.roomMood.fogColor = '#1d1a16';
     } else if (theme === 'obsidian-steel') {
-      this.scene.background = new THREE.Color('#090a0d');
-      (this.scene.fog as THREE.Fog).color.set('#090a0d');
+      this.roomMood.fogColor = '#090a0d';
     } else {
-      this.scene.background = new THREE.Color('#0e0c0a');
-      (this.scene.fog as THREE.Fog).color.set('#0e0c0a');
+      this.roomMood.fogColor = '#0e0c0a';
     }
+    this.applySceneAtmosphere(1.0);
   }
 
   public setLayoutMode(mode: ShelfLayoutMode): void {
@@ -1174,26 +1366,38 @@ export class VinylShelfEngine {
 
       const audioEnergy = this.isPlaying && this.energyProvider ? this.energyProvider() : 0;
 
-      // Smooth Cinema Playing Vinyl Stage blend (0 = Cozy Window Room, 1 = Elevated Hero Vinyl Stage + 3D Floating Lyrics)
+      // Smooth Cinema Playing Vinyl Stage blend (0 = Cozy Window Room, 1 = Elevated Hero Vinyl + 3D Dreamworld / Obsidian Stage)
       const targetStage = this.computeWantVinylStage() ? 1 : 0;
       const prevBlend = this.stageBlend;
-      this.stageBlend += (targetStage - this.stageBlend) * (1 - Math.exp(-5.2 * dt));
+      this.stageBlend += (targetStage - this.stageBlend) * (1 - Math.exp(-5.0 * dt));
       if (Math.abs(this.stageBlend - targetStage) < 0.002) this.stageBlend = targetStage;
 
-      if (Math.abs(this.stageBlend - prevBlend) > 0.0005 || this.stageBlend > 0) {
-        this.shelfBuilder.setStageBlend(this.stageBlend);
-        const stageDim = this.stageBlend * this.stageBlend * (3 - 2 * this.stageBlend);
-        this.hemiLight.intensity = THREE.MathUtils.lerp(
-          this.baseHemiIntensity,
-          this.baseHemiIntensity * 0.62,
-          stageDim
-        );
-        this.keyLight.intensity = THREE.MathUtils.lerp(
-          this.baseKeyIntensity,
-          this.baseKeyIntensity * 0.72,
-          stageDim
-        );
+      const isDreamworld = this.stageEnvironmentMode === 'dreamworld';
+      const blendMoved = Math.abs(this.stageBlend - prevBlend) > 0.0004;
+      if (blendMoved) {
+        this.atmosSettleSec = 0.9;
       }
+      if (blendMoved || this.stageBlend > 0) {
+        this.shelfBuilder.setStageBlend(this.stageBlend, isDreamworld);
+      }
+      if (this.stageBlend === 0 && prevBlend > 0) {
+        this.shelfBuilder.setStageBlend(0, isDreamworld);
+        this.applySceneAtmosphere(1.0);
+        this.atmosSettleSec = 0;
+      } else if (this.stageBlend > 0 || this.atmosSettleSec > 0) {
+        this.atmosSettleSec = Math.max(0, this.atmosSettleSec - dt);
+        const atmosLerp = this.atmosSettleSec <= 0 && this.stageBlend === 0 ? 1.0 : 1 - Math.exp(-6.5 * dt);
+        this.applySceneAtmosphere(atmosLerp);
+      }
+
+      const qualityScale = this.qualityMode === 'ultra' ? 1.0 : 0.52;
+      this.dreamworlds.update(
+        dt,
+        isDreamworld ? this.stageBlend : 0,
+        audioEnergy,
+        qualityScale,
+        this.ambiance === 'custom' ? this.shelfBuilder.getCustomMediaFeed() : null
+      );
 
       this.turntable.update(dt, this.isPlaying, this.trackProgress);
       this.easelModel.update(dt, this.stageBlend > 0.32);
@@ -1253,6 +1457,7 @@ export class VinylShelfEngine {
     this.assemblies.clear();
     this.easelModel.dispose();
     this.heroBackdrop.dispose();
+    this.dreamworlds.dispose();
     this.spatialLyrics.dispose();
     this.hitTargetsCache = [];
     this.controls.dispose();

@@ -20,6 +20,8 @@ export type RoomAmbianceMode =
   | 'neon-bar'
   | 'custom';
 
+export type StageEnvironmentMode = 'dreamworld' | 'obsidian';
+
 export interface CustomWindowBackground {
   url: string;
   mediaType: 'image' | 'video';

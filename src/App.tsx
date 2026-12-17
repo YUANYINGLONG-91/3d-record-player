@@ -31,6 +31,7 @@ import type {
   ShelfLayoutMode,
   ShelfMaterialTheme,
   SpotifyUserProfile,
+  StageEnvironmentMode,
 } from './types/album';
 import {
   clearSavedCustomBackground,
@@ -165,6 +166,10 @@ export function App() {
   const [cinemaStageEnabled, setCinemaStageEnabled] = useState<boolean>(() => {
     const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('vinylfm_cinema_stage_v5') : null;
     return saved !== '0';
+  });
+  const [stageEnvMode, setStageEnvMode] = useState<StageEnvironmentMode>(() => {
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('vinylfm_stage_env_v6') : null;
+    return saved === 'obsidian' ? 'obsidian' : 'dreamworld';
   });
   const [lyricsStudioConfig, setLyricsStudioConfig] = useState<LyricsStudioConfig>(() => loadLyricsStudioConfig());
   const [lyricsStudioOpen, setLyricsStudioOpen] = useState(false);
@@ -675,6 +680,7 @@ export function App() {
       });
       engine.setEnergyProvider(() => audio.getLiveEnergy());
       engine.setCinemaStageEnabled(cinemaStageEnabled);
+      engine.setStageEnvironmentMode(stageEnvMode);
       engine.setLyricsStudioConfig(lyricsStudioConfig, Boolean(customFontDataUrl));
       engineRef.current = engine;
     }
@@ -955,6 +961,12 @@ export function App() {
     const next = !dustCoverOpen;
     setDustCoverOpen(next);
     engineRef.current?.setDustCoverOpen(next);
+  };
+
+  const handleChangeStageEnvMode = (mode: StageEnvironmentMode) => {
+    setStageEnvMode(mode);
+    localStorage.setItem('vinylfm_stage_env_v6', mode);
+    engineRef.current?.setStageEnvironmentMode(mode);
   };
 
   const handleTogglePin = useCallback(
@@ -1604,6 +1616,8 @@ export function App() {
             onToggleBloom={handleToggleBloom}
             dustCoverOpen={dustCoverOpen}
             onToggleDustCover={handleToggleDustCover}
+            stageEnvMode={stageEnvMode}
+            onChangeStageEnvMode={handleChangeStageEnvMode}
           />
           <button
             type="button"

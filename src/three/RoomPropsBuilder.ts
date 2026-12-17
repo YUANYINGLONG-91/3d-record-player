@@ -10,10 +10,14 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
  */
 export class RoomPropsBuilder {
   public readonly root = new THREE.Group();
+  private roomFurnitureGroup = new THREE.Group();
+  private credenzaPropsGroup = new THREE.Group();
 
   private plantFoliageGroup = new THREE.Group();
   private lampLight: THREE.PointLight | null = null;
   private lampBulbMat: THREE.MeshStandardMaterial | null = null;
+  private baseLampIntensity = 1.45;
+  private roomDissolve = 0;
   private nixieCanvas: HTMLCanvasElement;
   private nixieCtx: CanvasRenderingContext2D;
   private nixieTexture: THREE.CanvasTexture;
@@ -28,6 +32,9 @@ export class RoomPropsBuilder {
     credenzaTopY: number
   ) {
     this.root.name = 'luxury-room-props';
+    this.roomFurnitureGroup.name = 'room-floor-furniture';
+    this.credenzaPropsGroup.name = 'credenza-tabletop-props';
+    this.root.add(this.roomFurnitureGroup, this.credenzaPropsGroup);
 
     this.nixieCanvas = document.createElement('canvas');
     this.nixieCanvas.width = 512;
@@ -161,7 +168,7 @@ export class RoomPropsBuilder {
     shadeGroup.add(this.lampLight);
 
     lamp.add(shadeGroup);
-    this.root.add(lamp);
+    this.roomFurnitureGroup.add(lamp);
   }
 
   private buildIndoorPlant(x: number, y: number, z: number, woodMat: THREE.Material): void {
@@ -271,7 +278,7 @@ export class RoomPropsBuilder {
     }
 
     plant.add(this.plantFoliageGroup);
-    this.root.add(plant);
+    this.roomFurnitureGroup.add(plant);
   }
 
   private refreshClockTexture(): void {
@@ -373,7 +380,7 @@ export class RoomPropsBuilder {
     nixieGlow.position.set(0, 0.14, 0.09);
     clock.add(nixieGlow);
 
-    this.root.add(clock);
+    this.credenzaPropsGroup.add(clock);
   }
 
   private buildCoffeeMug(x: number, y: number, z: number, woodMat: THREE.Material): void {
@@ -453,16 +460,38 @@ export class RoomPropsBuilder {
     this.steamSeeds = seeds;
     group.add(this.steamPoints);
 
-    this.root.add(group);
+    this.credenzaPropsGroup.add(group);
   }
 
   public setLampMood(intensity: number, colorHex = '#ffb058'): void {
+    this.baseLampIntensity = intensity;
+    const visFactor = Math.max(0, 1 - this.roomDissolve * 1.4);
     if (this.lampLight) {
-      this.lampLight.intensity = intensity;
+      this.lampLight.intensity = intensity * visFactor;
       this.lampLight.color.set(colorHex);
     }
     if (this.lampBulbMat) {
-      this.lampBulbMat.emissiveIntensity = Math.max(0.75, intensity * 1.2);
+      this.lampBulbMat.emissiveIntensity = Math.max(0.75, intensity * 1.2) * visFactor;
+    }
+  }
+
+  /**
+   * Smoothly dissolves indoor floor furniture (arc floor lamp + potted monstera) during Dreamworld
+   * playback while keeping tabletop credenza props (nixie clock & steaming coffee mug) alive on the shelf!
+   */
+  public setRoomDissolve(amount: number): void {
+    this.roomDissolve = Math.max(0, Math.min(1, amount));
+    const ease = this.roomDissolve * this.roomDissolve * (3 - 2 * this.roomDissolve);
+    this.roomFurnitureGroup.visible = this.roomDissolve < 0.56;
+    this.roomFurnitureGroup.position.y = -ease * 0.65;
+    this.roomFurnitureGroup.scale.setScalar(Math.max(0.01, 1 - ease * 0.28));
+
+    const visFactor = Math.max(0, 1 - ease * 1.65);
+    if (this.lampLight) {
+      this.lampLight.intensity = this.baseLampIntensity * visFactor;
+    }
+    if (this.lampBulbMat) {
+      this.lampBulbMat.emissiveIntensity = Math.max(0.05, this.baseLampIntensity * 1.2 * visFactor);
     }
   }
 

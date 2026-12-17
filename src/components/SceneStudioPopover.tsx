@@ -7,18 +7,25 @@ import {
   Flame,
   Image as ImageIcon,
   ImagePlus,
+  Moon,
   Sliders,
   Snowflake,
   Sparkles,
   Sun,
   Sunset,
   Trash2,
+  Trees,
   Upload,
   Waves,
   X,
   Zap,
 } from 'lucide-react';
-import type { AmbientMixerLevels, CustomWindowBackground, RoomAmbianceMode } from '../types/album';
+import type {
+  AmbientMixerLevels,
+  CustomWindowBackground,
+  RoomAmbianceMode,
+  StageEnvironmentMode,
+} from '../types/album';
 import { useI18n, type TranslationKey } from '../i18n/I18nContext';
 
 interface SceneStudioPopoverProps {
@@ -36,6 +43,8 @@ interface SceneStudioPopoverProps {
   onToggleBloom: () => void;
   dustCoverOpen: boolean;
   onToggleDustCover: () => void;
+  stageEnvMode: StageEnvironmentMode;
+  onChangeStageEnvMode: (mode: StageEnvironmentMode) => void;
 }
 
 const SCENE_CARDS: Array<{
@@ -97,6 +106,8 @@ export const SceneStudioPopover: React.FC<SceneStudioPopoverProps> = ({
   onToggleBloom,
   dustCoverOpen,
   onToggleDustCover,
+  stageEnvMode,
+  onChangeStageEnvMode,
 }) => {
   const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -230,6 +241,36 @@ export const SceneStudioPopover: React.FC<SceneStudioPopoverProps> = ({
                 </span>
               </button>
             )}
+          </div>
+
+          <div className="stage-env-section">
+            <div className="mixer-label-row">
+              <span>{t('stageEnvLabel')}</span>
+            </div>
+            <div className="stage-env-segment" role="radiogroup" aria-label={t('stageEnvLabel')}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={stageEnvMode === 'dreamworld'}
+                data-stage-env="dreamworld"
+                className={`stage-env-btn ${stageEnvMode === 'dreamworld' ? 'active' : ''}`}
+                onClick={() => onChangeStageEnvMode('dreamworld')}
+              >
+                <Trees size={12} />
+                <span>{t('stageEnvDreamworld')}</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={stageEnvMode === 'obsidian'}
+                data-stage-env="obsidian"
+                className={`stage-env-btn ${stageEnvMode === 'obsidian' ? 'active' : ''}`}
+                onClick={() => onChangeStageEnvMode('obsidian')}
+              >
+                <Moon size={12} />
+                <span>{t('stageEnvObsidian')}</span>
+              </button>
+            </div>
           </div>
 
           <div className="mixer-section">

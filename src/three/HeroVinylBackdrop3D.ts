@@ -19,6 +19,9 @@ const COSMOS_FRAGMENT_SHADER = /* glsl */ `
   uniform float uAudioEnergy;
   uniform vec3 uPrimary;
   uniform vec3 uAccent;
+  uniform float uDreamworld;
+  uniform vec3 uVeilTint;
+  uniform float uVeilStrength;
   varying vec2 vUv;
 
   float hash21(vec2 p) {
@@ -31,29 +34,41 @@ const COSMOS_FRAGMENT_SHADER = /* glsl */ `
     if (uOpacity <= 0.002) discard;
 
     vec2 uv = vUv;
-    // Deep velvet midnight obsidian sky so the centered vinyl cover & MineRadio glowing lyrics breathe like cinema
+    vec2 center = vec2(0.50, 0.57);
+
+    // Dreamworld Mode: zero opaque sky blockage! Renders ONLY an ultra-feathered localized
+    // atmospheric contrast halo directly behind the spinning vinyl & floating 3D lyrics!
+    if (uDreamworld > 0.5) {
+      vec2 rel = (uv - center) * vec2(2.65, 2.25);
+      float r = length(rel);
+      float veilAlpha = exp(-r * r * 2.65) * uVeilStrength * uOpacity;
+      float accentGlow = exp(-r * r * 6.2) * (0.14 + uAudioEnergy * 0.12) * uOpacity;
+      if (veilAlpha + accentGlow <= 0.003) discard;
+
+      vec3 veilCol = mix(uVeilTint, uPrimary * 0.18 + uAccent * 0.14, exp(-r * r * 5.0) * 0.42);
+      gl_FragColor = vec4(max(veilCol, vec3(0.0)), clamp(veilAlpha + accentGlow * 0.45, 0.0, 0.68));
+      return;
+    }
+
+    // Classic Obsidian Stage Mode (v5.3.2): Deep velvet midnight obsidian sky
     vec3 deepBase = vec3(0.009, 0.009, 0.013);
     vec3 col = mix(deepBase, uPrimary * 0.08, 0.25);
 
-    // Centered breathing studio nebula radiating softly behind the monumental spinning vinyl centerpiece
-    vec2 center = vec2(0.50, 0.64);
-    float dMain = length((uv - center) * vec2(1.38, 1.04));
+    vec2 cObs = vec2(0.50, 0.64);
+    float dMain = length((uv - cObs) * vec2(1.38, 1.04));
     float haloOuter = exp(-dMain * dMain * 3.4) * (0.28 + uAudioEnergy * 0.16);
     float haloInner = exp(-dMain * dMain * 9.5) * (0.16 + uAudioEnergy * 0.12);
 
     col += uPrimary * haloOuter * 0.44;
     col += uAccent * haloInner * 0.34;
 
-    // Slow atmospheric velvet veil drift across the dark backdrop
     float wave = sin(uv.x * 3.4 + uTime * 0.14) * cos(uv.y * 2.6 - uTime * 0.11);
     col += mix(uPrimary, uAccent, 0.45) * max(0.0, wave) * 0.015;
 
-    // Seamless bottom melt behind the walnut credenza (zero horizon seam)
     float botFade = smoothstep(0.08, 0.40, uv.y);
     float sideFade = smoothstep(0.0, 0.16, uv.x) * smoothstep(1.0, 0.84, uv.x);
     col *= mix(0.24, 1.0, botFade * sideFade);
 
-    // Ultra-fine film dither to prevent 8-bit gradient banding
     float grain = (hash21(uv * 1100.0 + fract(uTime * 0.08)) - 0.5) * 0.0035;
     col += grain;
 
@@ -218,6 +233,7 @@ export class HeroVinylBackdrop3D {
   private armLift = 0.055;
   private coverPulse = 0;
   private elapsed = 0;
+  private dreamworldMode = true;
 
   constructor() {
     this.root.name = 'hero-vinyl-stage-backdrop';
@@ -225,7 +241,7 @@ export class HeroVinylBackdrop3D {
 
     const metalMaps = getBrushedMetalTextures();
 
-    // 1. Deep Obsidian-Velvet Cover-Tinted Atmospheric Sky Backdrop
+    // 1. Deep Obsidian-Velvet Cover-Tinted Atmospheric Sky Backdrop (or Dreamworld Localized Soft Contrast Veil)
     this.cosmosMat = new THREE.ShaderMaterial({
       uniforms: {
         uOpacity: { value: 0 },
@@ -233,6 +249,9 @@ export class HeroVinylBackdrop3D {
         uAudioEnergy: { value: 0 },
         uPrimary: { value: this.livePrimary.clone() },
         uAccent: { value: this.liveAccent.clone() },
+        uDreamworld: { value: 1.0 },
+        uVeilTint: { value: new THREE.Color('#13211a') },
+        uVeilStrength: { value: 0.38 },
       },
       vertexShader: COSMOS_VERTEX_SHADER,
       fragmentShader: COSMOS_FRAGMENT_SHADER,
@@ -530,6 +549,13 @@ export class HeroVinylBackdrop3D {
     this.root.add(this.starPoints);
   }
 
+  public setDreamworldVeil(enabled: boolean, tintHex = '#101815', strength = 0.36): void {
+    this.dreamworldMode = enabled;
+    this.cosmosMat.uniforms.uDreamworld.value = enabled ? 1.0 : 0.0;
+    (this.cosmosMat.uniforms.uVeilTint.value as THREE.Color).set(tintHex);
+    this.cosmosMat.uniforms.uVeilStrength.value = strength;
+  }
+
   public setAlbumFinish(finish: VinylFinish): void {
     if (finish === this.currentFinish) return;
     this.currentFinish = finish;
@@ -629,8 +655,8 @@ export class HeroVinylBackdrop3D {
     this.heroRimLight.intensity = (1.55 + e * 1.05) * ease;
     this.coverFillLight.intensity = 0.6 * ease;
 
-    // Drifting ambient starlight motes
-    this.starMat.opacity = 0.34 * ease;
+    // Drifting ambient starlight motes (subtle in Dreamworld so bespoke world particles shine)
+    this.starMat.opacity = (this.dreamworldMode ? 0.14 : 0.34) * ease;
     const posAttr = this.starPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
     const count = this.starBasePos.length / 3;
     for (let i = 0; i < count; i++) {
